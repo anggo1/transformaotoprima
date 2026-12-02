@@ -79,7 +79,7 @@ class Mod_reportwhpo_masuk extends CI_Model
 		$this->db->select('b.kode_cus,b.nama_cus', FALSE);
 		$this->db->select('c.no_part,c.nama_part,c.satuan,c.harga,c.jumlah,c.remark', FALSE);
         $this->db->from('tbl_wh_po_masuk AS a');
-        $this->db->join('tbl_wh_customer AS b','b.kode_cus=a.customer','left');
+        $this->db->join('(SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS b', 'b.kode_cus=a.customer', 'left', FALSE);
         $this->db->join('tbl_wh_detail_po_masuk AS c','c.id_po_masuk=a.id_po_masuk','left');
 		$this->db->where('a.tgl_po BETWEEN "'.date($ttmp1).'"AND"'.date($ttmp2).'"');
         $this->db->where('a.status_po','Y');
@@ -131,7 +131,7 @@ class Mod_reportwhpo_masuk extends CI_Model
     public function select_by_id($id)
     {
         $sql = "SELECT * FROM tbl_wh_po_masuk 
-        LEFT JOIN tbl_wh_customer ON tbl_wh_customer.kode_cus=tbl_wh_po_masuk.customer
+        LEFT JOIN (SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS tbl_wh_customer ON tbl_wh_customer.kode_cus=tbl_wh_po_masuk.customer
         WHERE id_po_masuk ='".$this->db->escape_str((string) $id)."'";
 
         $data = $this->db->query($sql);

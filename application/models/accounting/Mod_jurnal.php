@@ -146,7 +146,7 @@ class Mod_jurnal extends CI_Model
     }
     function view_sparepart($id)
     {
-        $this->db->select('a.*,b.kategori,c.satuan,d.type_mesin,e.kelompok,f.kode_sup');
+        $this->db->select('a.*,b.kategori,c.satuan,d.type AS type_mesin,e.kelompok,f.kode_sup');
         $this->db->from('tbl_wh_barang as a');
         $this->db->join('tbl_wh_kategori as b', 'b.id_kategori=a.kategori', 'left');
         $this->db->join('tbl_wh_satuan as c','c.id_satuan=a.satuan', 'left');
@@ -161,7 +161,7 @@ class Mod_jurnal extends CI_Model
     }
     function cetak_sparepart()
     {
-        $this->db->select('a.*,b.kategori,c.satuan,d.type_mesin,e.kelompok,f.kode_sup,f.nama_sup');
+        $this->db->select('a.*,b.kategori,c.satuan,d.type AS type_mesin,e.kelompok,f.kode_sup,f.nama_sup');
         $this->db->from('tbl_wh_barang as a');
         $this->db->join('tbl_wh_kategori as b', 'b.id_kategori=a.kategori', 'left');
         $this->db->join('tbl_wh_satuan as c','c.id_satuan=a.satuan', 'left');

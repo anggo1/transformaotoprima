@@ -79,7 +79,7 @@ class Mod_part_keluar extends CI_Model
     }
     function get_part($id)
     {
-        $this->db->select('a.*,b.kategori,c.satuan,d.type_mesin,e.kelompok,f.nama_sup');
+        $this->db->select('a.*,b.kategori,c.satuan,d.type AS type_mesin,e.kelompok,f.nama_sup');
         $this->db->from('tbl_wh_barang as a');
         $this->db->join('tbl_wh_kategori as b', 'b.id_kategori=a.kategori', 'left');
         $this->db->join('tbl_wh_satuan as c', 'c.id_satuan=a.satuan', 'left');
@@ -87,7 +87,7 @@ class Mod_part_keluar extends CI_Model
         $this->db->join('tbl_wh_kelompok as e', 'e.id_kelompok=a.kelompok', 'left');
         $this->db->join('tbl_wh_supplier as f', 'f.id_supplier=a.supplier', 'left');
         $this->db->where('a.id_barang', $id);
-        return $this->db->get('tbl_wh_barang')->row();
+        return $this->db->get()->row();
     }
     public function select_supplier()
     {

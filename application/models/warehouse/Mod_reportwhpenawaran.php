@@ -78,7 +78,7 @@ class Mod_reportwhpenawaran extends CI_Model
 		$this->db->select('tbl_wh_estimasi_penawaran.*', FALSE);
 		$this->db->select('tbl_wh_customer.*', FALSE);
         $this->db->from('tbl_wh_estimasi_penawaran');
-        $this->db->join('tbl_wh_customer','tbl_wh_customer.kode_cus=tbl_wh_estimasi_penawaran.id_customer','left');
+        $this->db->join('(SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS tbl_wh_customer', 'tbl_wh_customer.kode_cus=tbl_wh_estimasi_penawaran.id_customer', 'left', FALSE);
 		$this->db->where('tbl_wh_estimasi_penawaran.tgl_estimasi_penawaran BETWEEN "'.date($ttmp1).'"AND"'.date($ttmp2).'"');
 
 		
@@ -89,7 +89,7 @@ class Mod_reportwhpenawaran extends CI_Model
     public function select_by_id($id)
     {
         $sql = "SELECT * FROM tbl_wh_estimasi_penawaran 
-        LEFT JOIN tbl_wh_customer ON tbl_wh_customer.kode_cus=tbl_wh_estimasi_penawaran.id_customer
+        LEFT JOIN (SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS tbl_wh_customer ON tbl_wh_customer.kode_cus=tbl_wh_estimasi_penawaran.id_customer
         WHERE id_estimasi_penawaran ='".$this->db->escape_str((string) $id)."'";
 
         $data = $this->db->query($sql);

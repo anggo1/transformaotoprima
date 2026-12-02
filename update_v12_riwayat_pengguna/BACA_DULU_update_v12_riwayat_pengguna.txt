@@ -1,0 +1,39 @@
+TOP ERP - Update v12: Riwayat Pengguna (log aktivitas) + pembersihan otomatis
+=============================================================================
+Syarat: update v11.1 (perbaikan tampilan) sudah terpasang - file MY_Controller.php di paket ini
+sudah memuat perubahan v11.1 juga.
+Pemasangan: upload file di bawah (timpa). Database: tidak wajib - tabel & menu dibuat otomatis
+saat aplikasi pertama kali dibuka. Bila ingin manual, jalankan database/migrasi_v12_riwayat_pengguna.sql.
+
+Menu: Management User > Riwayat Pengguna (hak akses awal disalin dari "Daftar Pengguna";
+bisa diubah di Level & Hak Akses).
+
+Yang dicatat otomatis:
+- Masuk, keluar, dan GAGAL masuk (username salah / password salah / akun nonaktif / diblokir)
+- Setiap simpan, ubah, hapus, batal/void, approval/posting, impor, cetak, ekspor/unduh
+- Halaman yang dibuka (bisa dimatikan di pengaturan)
+- Detail: waktu, pengguna, level, cabang, menu, nomor dokumen (WO/SPK/PO/rangka/part dll bila ada),
+  data yang dikirim, berhasil/gagal + pesan sistem, durasi, IP, perangkat (HP/Komputer, OS, browser)
+- Kata sandi, token & PIN TIDAK pernah dicatat (ditampilkan ***)
+- Tidak dicatat: isi tabel / pencarian lewat AJAX (agar riwayat tetap ringkas)
+
+Fitur halaman:
+- Ringkasan: aktivitas, pengguna aktif, perubahan data, hapus/batal, gagal, gagal masuk
+- Filter: tanggal, pengguna, level, menu, status, jenis, kata kunci (termasuk isi data)
+- Tombol detail per baris, Ekspor CSV (bisa dibuka di Excel)
+- Paling aktif & menu paling sering dipakai
+
+Pembersihan:
+- Otomatis sekali sehari: riwayat lebih lama dari masa simpan dihapus (pilihan 30 hari - 5 tahun,
+  bawaan 3 bulan) + file log error sistem (application/logs) lebih lama dari 7-90 hari (bawaan 30).
+- Manual: "Jalankan pembersihan sekarang" atau "Hapus periode" (7 hari terakhir dilindungi).
+- Setiap pembersihan ikut tercatat di riwayat (jenis Sistem).
+- Hanya Super Admin / Admin System (atau level dengan hak Hapus di menu ini) yang bisa mengatur.
+
+File (5 + 1 SQL):
+application/libraries/Riwayat.php               (baru)
+application/controllers/RiwayatPengguna.php     (baru)
+application/views/riwayat/index.php             (baru)
+application/core/MY_Controller.php              (ubah: mencatat setiap permintaan)
+application/controllers/Login.php               (ubah: catat masuk / gagal masuk / keluar)
+database/migrasi_v12_riwayat_pengguna.sql       (opsional)

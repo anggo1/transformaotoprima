@@ -277,14 +277,12 @@ class Mod_settingwh extends CI_Model
 
 	public function select_customer()
 	{
-		$this->db->select('*');
-		$this->db->from('tbl_wh_customer');
-		$data = $this->db->get();
+		$data = $this->db->query("SELECT * FROM (SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS tbl_wh_customer ORDER BY nama_cus");
 		return $data->result();
 	}
 	public function select_id_customer($id)
 	{
-		$sql = " SELECT * FROM tbl_wh_customer WHERE id_customer='".$this->db->escape_str((string) $id)."'";
+		$sql = "SELECT * FROM (SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS tbl_wh_customer WHERE id_customer='".$this->db->escape_str((string) $id)."'";
 
 		$data = $this->db->query($sql);
 

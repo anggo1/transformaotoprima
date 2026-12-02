@@ -46,19 +46,24 @@ class MY_Controller extends CI_Controller
         $this->load->library('preferensi');
         $this->load->helper('bahasa');
         $pref = $this->session->userdata('pref');
-        // default tampilan dari Administrator dicek paling lama tiap 60 detik: bila berubah, pilihan sesi dimuat ulang
-        $cek = (int) $this->session->userdata('pref_cek');
-        if (is_array($pref) && time() - $cek > 60) {
-            $v = $this->preferensi->versi_default();
-            if ($v !== (string) $this->session->userdata('pref_versi')) $pref = null;
-            $this->session->set_userdata(array('pref_cek' => time(), 'pref_versi' => $v));
-        }
+        // default tampilan dari Administrator dicek setiap permintaan (1 query ringan berdasarkan kunci utama):
+        // bila Administrator mengubah default, pilihan sesi semua pengguna langsung dimuat ulang
+        $v = $this->preferensi->versi_default();
+        if (is_array($pref) && $v !== (string) $this->session->userdata('pref_versi')) $pref = null;
         if ( ! is_array($pref) || ! isset($pref['gaya'])) {
             $pref = $this->preferensi->get((int) $this->session->userdata('id_user'));
-            $this->session->set_userdata(array('pref' => $pref, 'pref_cek' => time(), 'pref_versi' => $this->preferensi->versi_default()));
+            $this->session->set_userdata(array('pref' => $pref, 'pref_versi' => $v, 'pref_paksa' => $this->preferensi->versi_paksa()));
             $this->session->unset_userdata(array('menu_cache', 'menu_cache_level', 'menu_cache_time'));
         }
         $this->lang->load('top', $pref['bahasa'] === 'en' ? 'english' : 'indonesian');
+
+        // riwayat pengguna: halaman yang dibuka & setiap perubahan data (ditulis saat permintaan selesai)
+        try {
+            $this->load->library('riwayat');
+            $this->riwayat->catat_permintaan();
+        } catch (\Throwable $e) {
+            log_message('error', 'Riwayat: ' . $e->getMessage());
+        }
     }
 
     /**

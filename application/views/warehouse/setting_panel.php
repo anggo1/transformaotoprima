@@ -15,7 +15,7 @@ $jml = function ($t) { return $this->db->table_exists($t) ? $this->db->count_all
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-kelompok" role="tab"><i class="fas fa-boxes"></i><span>Kelompok Rak</span><b><?php echo nf($jml('tbl_wh_kelompok')); ?></b></a>
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-type" role="tab"><i class="fas fa-cogs"></i><span>Type Mesin</span><b><?php echo nf($jml('tbl_wh_type_mesin')); ?></b></a>
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-supplier" role="tab"><i class="fas fa-truck"></i><span>Supplier</span><b><?php echo nf($jml('tbl_wh_supplier')); ?></b></a>
-                        <a class="nav-link" data-toggle="pill" href="#wh-tab-customer" role="tab"><i class="fas fa-user-tie"></i><span>Customer</span><b><?php echo nf($jml('tbl_wh_customer')); ?></b></a>
+                        <a class="nav-link" data-toggle="pill" href="#wh-tab-customer" role="tab"><i class="fas fa-user-tie"></i><span>Customer</span><b><?php echo nf($jml('tbl_customer')); ?></b></a>
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-kode-po" role="tab"><i class="fas fa-tags"></i><span>Jenis Pesanan (Kode PO)</span><b><?php echo nf($jml('tbl_wh_kode_po')); ?></b></a>
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-diskon-group" role="tab"><i class="fas fa-percent"></i><span>Group Diskon Part</span><b><?php echo nf($jml('tbl_wh_disc_group')); ?></b></a>
                     </div>
@@ -134,23 +134,14 @@ $jml = function ($t) { return $this->db->table_exists($t) ? $this->db->count_all
                 </div>
                 <div class="tab-pane fade" id="wh-tab-customer" role="tabpanel">
                     <div class="card">
-                        <div class="card-header d-flex align-items-center justify-content-between flex-wrap" style="gap:.5rem">
-                            <div>
-                                <h3 class="card-title mb-0"><i class="fas fa-user-tie mr-2 text-primary"></i>Customer</h3>
-                                <div class="small text-muted mt-1">Satu daftar customer untuk seluruh sistem (sama dengan After Sales &rsaquo; <a href="<?php echo site_url('Customer'); ?>">Customer</a>). Dipakai di PO Masuk, Estimasi Penawaran, Part Keluar PO, Surat Jalan dan Work Order.</div>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#tambah-customer" title="Tambah data"><i class="fas fa-plus mr-1"></i> Tambah</button>
+                        <div class="card-header">
+                            <h3 class="card-title mb-0"><i class="fas fa-user-tie mr-2 text-primary"></i>Customer</h3>
                         </div>
                         <div class="card-body">
-                            <div class="table-responsive">
-                                <table class="table table-hover nowrap w-100" id="list-customer">
-                                    <thead><tr><th style="width:50px">No</th><th>Kode</th><th>Nama</th><th class="text-center" style="width:90px">Aksi</th></tr></thead>
-                                    <tbody id="data-customer"></tbody>
-                                    <tfoot></tfoot>
-                                </table>
-                            </div>
+                            <p class="mb-2">Gudang memakai <b>satu master customer</b> yang sama dengan After Sales &amp; Marketing. Tambah, ubah, kelompokkan dan gabungkan customer di menu <b>After Sales &rsaquo; Customer</b>.</p>
+                            <p class="small text-muted">Dipakai di PO Masuk, Estimasi Penawaran Part, Part Keluar PO, Surat Jalan, Work Order, Chasis &amp; Penjualan Unit. Riwayat transaksi semua modul per customer dapat dilihat di sana.</p>
+                            <a class="btn btn-primary btn-sm" href="<?php echo site_url('Customer'); ?>"><i class="fas fa-external-link-alt mr-1"></i>Buka master customer</a>
                         </div>
-                        <div id="modal-customer"></div>
                     </div>
                 </div>
                 <div class="tab-pane fade" id="wh-tab-kode-po" role="tabpanel">
@@ -280,8 +271,7 @@ show_my_confirm('hapusKode_po', 'hapus-kode-po', 'Hapus Data Ini?', 'Ya, Hapus D
         });
     }
 
-    function showCus() {
-        $.get('<?php echo base_url('Settingwh/showCus'); ?>', function(data) {
+    function showCus() { return; $.get('<?php echo base_url('Settingwh/showCus'); ?>', function(data) {
             tableCustomer.destroy();
             $('#data-customer').html(data);
             refresh();

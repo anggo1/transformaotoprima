@@ -99,7 +99,7 @@ class Mod_stokopname extends CI_Model
         $this->db->join('tbl_wh_kelompok as e', 'e.id_kelompok=a.kelompok', 'left');
         $this->db->join('tbl_wh_supplier as f', 'f.kode_sup=a.kode_sup', 'left');
         $this->db->where('a.id_barang', $id);
-        return $this->db->get('tbl_wh_barang')->row();
+        return $this->db->get()->row();
     }
     public function select_supplier()
     {

@@ -58,7 +58,7 @@ class Mod_part_keluar_po extends CI_Model
         $sql = "SELECT a.*,c.kode_cus,c.nama_cus
         FROM tbl_wh_po_masuk AS a
         LEFT JOIN tbl_wh_detail_po_masuk AS b ON b.id_po_masuk=a.id_po_masuk
-        LEFT JOIN tbl_wh_customer AS c ON c.kode_cus=a.customer
+        LEFT JOIN (SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS c ON c.kode_cus=a.customer
         WHERE a.status_po ='N' OR a.status_po ='P' GROUP BY a.id_po_masuk";
         $data = $this->db->query($sql);
         return $data->result();
@@ -174,7 +174,7 @@ class Mod_part_keluar_po extends CI_Model
         $this->db->select('a.*,b.*,c.*,d.kode_pesan,d.tgl_po', FALSE);
         $this->db->from('tbl_wh_part_keluar_po as a');
         $this->db->join('tbl_wh_detail_part_keluar_po as b', 'b.kode_keluar=a.kode_keluar', 'left');
-        $this->db->join('tbl_wh_customer as c', 'c.kode_cus=a.kode_cus', 'left');
+        $this->db->join('(SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS c', 'c.kode_cus=a.kode_cus', 'left', FALSE);
         $this->db->join('tbl_wh_po_masuk as d', 'd.id_po_masuk=a.id_po_masuk', 'left');
         $this->db->where('a.id_po_masuk', $id);
         $query_result = $this->db->get();

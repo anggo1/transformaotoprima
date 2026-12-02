@@ -44,6 +44,7 @@ class Tampilan extends MY_Controller
             'pref' => $pref, 'aksen' => Preferensi::$AKSEN, 'warna_menu' => Preferensi::$WARNA_MENU, 'admin' => $this->admin(),
             'default_sistem' => $this->preferensi->default_sistem(), 'info_default' => $this->preferensi->info_default(), 'fav' => $fav,
             'tabel_ada' => $this->preferensi->tabel_ada(),
+            'levels' => $this->admin() ? $this->db->select('id_level, nama_level')->order_by('id_level', 'ASC')->get('tbl_userlevel')->result() : array(),
         );
         $this->template->load('layoutbackend', 'tampilan/index', $data);
     }
@@ -122,6 +123,55 @@ class Tampilan extends MY_Controller
         foreach ($p['favorit'] as $l) { $k = strtolower(trim($l, '/')); if (isset($semua[$k])) $fav[] = array($semua[$k]['link'], menu_t($semua[$k]['nama_submenu']), trim((string) $semua[$k]['icon']) !== '' ? $semua[$k]['icon'] : 'far fa-circle', false); }
         $html = $this->load->view('templates/_favorit', array('fav' => $fav), true);
         $this->json(array('status' => true, 'on' => $on, 'html' => $html));
+    }
+
+    /* ---------- Navigasi bawah HP per level (Administrator) ---------- */
+
+    /** daftar menu yang boleh dibuka level: [link => [nama, ikon, kelompok]] */
+    private function menu_level($idLevel)
+    {
+        $this->load->library('akses', null, 'aksesLib');
+        $o = array();
+        foreach ($this->aksesLib->menu_user(0, (int) $idLevel) as $m) {
+            if ( ! $m['subs'] && $m['link'] !== '#' && $m['link'] !== '') $o[$m['link']] = array(menu_t($m['nama_menu']), $m['icon'] ?: 'far fa-circle', menu_t($m['nama_menu']));
+            foreach ($m['subs'] as $sm) if ($sm['link'] !== '' && $sm['link'] !== '#')
+                $o[$sm['link']] = array(menu_t($sm['nama_submenu']), trim((string) $sm['icon']) !== '' ? $sm['icon'] : 'far fa-circle', menu_t($m['nama_menu']));
+        }
+        return $o;
+    }
+
+    /** susunan navigasi bawah satu level + pilihan menu yang tersedia untuk level itu */
+    public function nav_hp($idLevel = 0)
+    {
+        if ( ! $this->admin()) $this->json(array('status' => false, 'pesan' => 'Hanya Administrator yang dapat mengatur navigasi HP.'), 403);
+        $diatur = false;
+        $items = $this->preferensi->nav_level((int) $idLevel, $diatur);
+        $menu = array();
+        foreach ($this->menu_level((int) $idLevel) as $l => $x) $menu[] = array('k' => 'link:' . $l, 'nama' => $x[0], 'icon' => $x[1], 'grup' => $x[2]);
+        $aksi = array();
+        foreach (Preferensi::$NAV_AKSI as $k => $x) $aksi[] = array('k' => 'act:' . $k, 'nama' => $x[0], 'icon' => $x[2]);
+        $this->json(array('status' => true, 'diatur' => $diatur, 'items' => $items, 'aksi' => $aksi, 'menu' => $menu));
+    }
+
+    public function nav_hp_simpan()
+    {
+        if ( ! $this->admin()) $this->json(array('status' => false, 'pesan' => 'Hanya Administrator yang dapat mengatur navigasi HP.'), 403);
+        $lv = (int) $this->input->post('id_level');
+        if ( ! $this->db->get_where('tbl_userlevel', array('id_level' => $lv), 1)->row()) $this->json(array('status' => false, 'pesan' => 'Level tidak ditemukan.'));
+        $k = (array) $this->input->post('k'); $lb = (array) $this->input->post('label');
+        $items = array();
+        foreach ($k as $i => $x) if (trim((string) $x) !== '') $items[] = array('k' => $x, 'label' => isset($lb[$i]) ? $lb[$i] : '');
+        if ( ! $items) $this->json(array('status' => false, 'pesan' => 'Pilih minimal satu tombol.'));
+        $d = $this->preferensi->nav_simpan($lv, $items);
+        if ($d === false) $this->json(array('status' => false, 'pesan' => 'Tabel navigasi HP tidak dapat dibuat. Jalankan file migrasi database.'));
+        $this->json(array('status' => true, 'pesan' => 'Navigasi HP untuk level ini disimpan. Pengguna level tersebut melihatnya saat membuka halaman berikutnya.', 'items' => $d));
+    }
+
+    public function nav_hp_hapus()
+    {
+        if ( ! $this->admin()) $this->json(array('status' => false, 'pesan' => 'Hanya Administrator yang dapat mengatur navigasi HP.'), 403);
+        $this->preferensi->nav_hapus((int) $this->input->post('id_level'));
+        $this->json(array('status' => true, 'pesan' => 'Navigasi HP level ini kembali ke susunan bawaan.', 'items' => Preferensi::nav_bawaan()));
     }
 
     /** ganti bahasa cepat dari navbar */

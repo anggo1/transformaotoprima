@@ -176,7 +176,7 @@ class Mod_acctrx extends CI_Model
         if ($jenis === 'AP') {
             if ($this->db->table_exists('tbl_wh_supplier')) foreach ($this->db->select('nama_sup AS n')->order_by('nama_sup')->get('tbl_wh_supplier')->result() as $r) $nama[] = $r->n;
         } else {
-            foreach (array('tbl_customer', 'tbl_wh_customer') as $t) {
+            foreach (array('tbl_customer') as $t) {
                 if ($this->db->table_exists($t)) foreach ($this->db->select('nama_cus AS n')->order_by('nama_cus')->get($t)->result() as $r) $nama[] = $r->n;
             }
         }

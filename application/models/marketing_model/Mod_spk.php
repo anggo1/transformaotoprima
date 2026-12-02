@@ -73,7 +73,7 @@ class Mod_spk extends CI_Model
 	}
     function select_part($sup)
     {
-        $this->db->select('a.*,b.kategori,c.satuan,d.type_mesin,e.kelompok');
+        $this->db->select('a.*,b.kategori,c.satuan,d.type AS type_mesin,e.kelompok');
         $this->db->from('tbl_mk_spk as a');
         $this->db->join('tbl_wh_kategori as b', 'b.id_kategori=a.kategori', 'left');
         $this->db->join('tbl_wh_satuan as c', 'c.id_satuan=a.satuan', 'left');
@@ -85,13 +85,12 @@ class Mod_spk extends CI_Model
     }
     function get_part($id)
     {
-        $this->db->select('a.*,b.kategori,c.satuan,d.type_mesin,e.kelompok,f.nama_sup,f.kode_cus');
+        $this->db->select('a.*,b.kategori,c.satuan,d.type AS type_mesin,e.kelompok,NULL AS nama_sup,NULL AS kode_cus', FALSE);
         $this->db->from('tbl_mk_spk as a');
         $this->db->join('tbl_wh_kategori as b', 'b.id_kategori=a.kategori', 'left');
         $this->db->join('tbl_wh_satuan as c', 'c.id_satuan=a.satuan', 'left');
         $this->db->join('tbl_wh_type_mesin as d', 'd.id_type=a.type', 'left');
         $this->db->join('tbl_wh_kelompok as e', 'e.id_kelompok=a.kelompok', 'left');
-        $this->db->join('tbl_wh_customer as f', 'f.id_supplier=a.supplier', 'left');
         $this->db->where('a.id_part', $id);
         return $this->db->get('tbl_mk_spk')->row();
     }

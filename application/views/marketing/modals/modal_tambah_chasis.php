@@ -109,12 +109,12 @@
                             </div>
                             <div class="form-group row">
                                 <label class="col-sm-2 col-form-label">Customer</label>
-                                <div class="col-sm-4"> <input type="text" name="nama_customer" id="nama_customer"
-                                        onkeyup="this.value = this.value.toUpperCase();"
-                                        value="<?php if (!empty($ch->nama_customer)) {
-                                                    echo $ch->nama_customer;
-                                                } ?>"
-                                        class="form-control">
+                                <div class="col-sm-4">
+                                    <?php $kcs = !empty($ch->kode_cus) && $ch->kode_cus !== '-' ? $ch->kode_cus : ''; ?>
+                                    <select name="kode_cus" class="form-control pilih-customer-chasis" style="width:100%">
+                                        <?php if ($kcs !== '') { ?><option value="<?php echo html_escape($kcs); ?>" selected><?php echo html_escape($ch->nama_customer . ' (' . $kcs . ')'); ?></option><?php } ?>
+                                    </select>
+                                    <small class="text-muted">Dari master customer (After Sales &gt; Customer). Kosongkan bila unit stok.</small>
                                 </div>
                                 <label class="col-sm-2 col-form-label">Pengiriman</label>
                                 <div class="col-sm-4">
@@ -157,6 +157,14 @@
                 <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save changes</button>
             </div>
         </form>
+        <script>
+        (function () {
+            var $s = $('.pilih-customer-chasis').last();
+            if (!$s.length || !$.fn.select2 || $s.data('select2')) return;
+            $s.select2({ theme: 'bootstrap4', width: '100%', allowClear: true, placeholder: 'Pilih customer (kosong = stok)', dropdownParent: $s.closest('.modal').length ? $s.closest('.modal') : $(document.body),
+                ajax: { url: '<?php echo site_url('Customer/cari'); ?>', dataType: 'json', delay: 250, data: function (p) { return { q: p.term || '' }; } } });
+        })();
+        </script>
     </div>
 </div>
 <!-- Tempusdominus Bootstrap 4 -->

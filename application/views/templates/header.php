@@ -54,13 +54,15 @@ $pref = isset($sess['pref']) && is_array($sess['pref']) ? $sess['pref'] : Prefer
     <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-theme.css?v=<?php echo $ver; ?>">
     <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-custom.css?v=<?php echo $ver; ?>">
     <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-table.css?v=7.0.0">
-    <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-sinar.css?v=1.1.0">
+    <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-sinar.css?v=1.2.0">
     <style><?php echo Preferensi::css_aksen($pref['aksen']); ?></style>
     <script>
         /* pulihkan status sidebar sebelum render agar tidak berkedip */
         (function () { var h = document.documentElement, t = h.getAttribute('data-tema');
             if (t === 'gelap' || (t === 'otomatis' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) h.className += ' top-dark'; })();
-        (function () { var sb = null; try { sb = localStorage.getItem('top.sidebar'); } catch (e) {}
+        (function () { var sb = null, pv = '<?php echo preg_replace('/[^0-9]/', '', (string) $this->session->userdata('pref_paksa')); ?>';
+            try { if (pv && localStorage.getItem('top.sidebar.paksa') !== pv) { localStorage.removeItem('top.sidebar'); localStorage.setItem('top.sidebar.paksa', pv); } } catch (e) {}
+            try { sb = localStorage.getItem('top.sidebar'); } catch (e) {}
             if (sb === null) sb = '<?php echo $pref['sidebar_mini'] === 'Y' ? 'collapsed' : 'open'; ?>';
             if (sb === 'collapsed' && window.innerWidth >= 992) { document.documentElement.className += ' js-sb-collapsed'; } })();
     </script>

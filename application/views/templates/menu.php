@@ -213,14 +213,39 @@ if ($idlevel) { $lv = $this->db->select('nama_level')->get_where('tbl_userlevel'
     </div>
 </aside>
 
-<!-- Navigasi bawah (HP & aplikasi, gaya Sinar Express) -->
-<?php $segNow = strtolower((string) $this->uri->segment(1)); ?>
+<!-- Navigasi bawah / menu mengambang (HP & aplikasi, gaya Sinar Express) - susunan diatur per level di Tampilan > HP & Aplikasi -->
+<?php
+$segNow = strtolower((string) $this->uri->segment(1));
+$CIn = &get_instance(); $CIn->load->library('preferensi');
+$enNav = $pref['bahasa'] === 'en';
+// menu yang benar-benar boleh dibuka pengguna ini (hak level + hak khusus user)
+$linkUser = $semuaSub;
+foreach ($menuCache as $m) if ( ! $m['subs'] && $m['link'] !== '#' && $m['link'] !== '') $linkUser[strtolower(trim($m['link'], '/'))] = array('link' => $m['link'], 'nama_submenu' => $m['nama_menu'], 'icon' => $m['icon']);
+$navTombol = array();
+foreach ($CIn->preferensi->nav_level($idlevel) as $it) {
+    $lb = $it['label'];
+    if (strpos($it['k'], 'act:') === 0) {
+        $a = substr($it['k'], 4); $x = Preferensi::$NAV_AKSI[$a];
+        $t = array('nama' => $lb !== '' ? $lb : ($enNav ? $x[1] : $x[0]), 'icon' => $x[2], 'href' => '#', 'data' => $a, 'aktif' => false);
+        if ($a === 'beranda') { $t['href'] = site_url('dashboard'); $t['data'] = ''; $t['aktif'] = $segNow === '' || $segNow === 'dashboard'; }
+        elseif ($a === 'tampilan') { $t['href'] = site_url('Tampilan'); $t['data'] = ''; $t['aktif'] = $segNow === 'tampilan'; }
+        elseif ($a === 'keluar') { $t['href'] = site_url('login/logout'); $t['data'] = ''; }
+        $navTombol[] = $t;
+    } else {
+        $l = strtolower(trim(substr($it['k'], 5), '/'));
+        if ( ! isset($linkUser[$l])) continue; // pengguna ini tidak punya hak ke menu tsb
+        $sm = $linkUser[$l];
+        $navTombol[] = array('nama' => $lb !== '' ? $lb : menu_t($sm['nama_submenu']), 'icon' => trim((string) $sm['icon']) !== '' ? $sm['icon'] : 'far fa-circle',
+            'href' => $menuUrl($sm['link']), 'data' => '', 'aktif' => $isActive($sm['link']));
+    }
+}
+if ( ! $navTombol) $navTombol[] = array('nama' => 'Menu', 'icon' => 'fas fa-bars', 'href' => '#', 'data' => 'menu', 'aktif' => false);
+$navTengah = count($navTombol) >= 3 ? 2 : -1; // tombol ke-3 menjadi tombol bulat di tengah
+?>
 <nav class="sx-nav-bawah" aria-label="Navigasi bawah">
-    <a href="<?php echo site_url('dashboard'); ?>" class="<?php echo $segNow === '' || $segNow === 'dashboard' ? 'aktif' : ''; ?>"><i class="fas fa-home"></i><span><?php echo $pref['bahasa'] === 'en' ? 'Home' : 'Beranda'; ?></span></a>
-    <a href="#" data-sx-nav="favorit"><i class="fas fa-star"></i><span><?php echo $pref['bahasa'] === 'en' ? 'Favorites' : 'Favorit'; ?></span></a>
-    <a href="#" data-sx-nav="cari" class="sx-nav-bawah__fab" title="<?php echo html_escape(t('cari_menu')); ?>"><i class="fas fa-search"></i></a>
-    <a href="<?php echo site_url('Tampilan'); ?>" class="<?php echo $segNow === 'tampilan' ? 'aktif' : ''; ?>"><i class="fas fa-palette"></i><span><?php echo $pref['bahasa'] === 'en' ? 'Display' : 'Tampilan'; ?></span></a>
-    <a href="#" data-sx-nav="menu"><i class="fas fa-bars"></i><span>Menu</span></a>
+<?php foreach ($navTombol as $i => $t) { $fab = $i === $navTengah; ?>
+    <a href="<?php echo html_escape($t['href']); ?>"<?php echo $t['data'] !== '' ? ' data-sx-nav="' . html_escape($t['data']) . '"' : ''; ?> class="<?php echo trim(($t['aktif'] ? 'aktif ' : '') . ($fab ? 'sx-nav-bawah__fab' : '')); ?>"<?php echo $fab ? ' title="' . html_escape($t['nama']) . '"' : ''; ?>><i class="<?php echo html_escape($t['icon']); ?>"></i><?php if ( ! $fab) { ?><span><?php echo html_escape($t['nama']); ?></span><?php } ?></a>
+<?php } ?>
 </nav>
 
 <!-- Script inti (dimuat sebelum konten karena skrip di tiap halaman memakai jQuery) -->

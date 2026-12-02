@@ -107,6 +107,22 @@ class Mod_chasis extends CI_Model
         $data = $this->db->get();
         return $data->result();
     }
+	/** kode & nama customer dari master (tbl_customer); kosong = unit stok */
+	private function customer($data)
+	{
+		$k = trim((string) (isset($data['kode_cus']) ? $data['kode_cus'] : ''));
+		if ($k === '' || ! $this->db->field_exists('kode_cus', 'tbl_mk_chasis')) return '';
+		$c = $this->db->select('kode_cus, nama_cus')->get_where('tbl_customer', array('kode_cus' => $k), 1)->row();
+		if ( ! $c) return '';
+		return ",\n        kode_cus ='" . $this->db->escape_str($c->kode_cus) . "', nama_customer ='" . $this->db->escape_str($c->nama_cus) . "'";
+	}
+	/** saat ubah: isi / kosongkan customer sesuai pilihan */
+	private function kosongkan_customer($data)
+	{
+		if ( ! array_key_exists('kode_cus', $data) || ! $this->db->field_exists('kode_cus', 'tbl_mk_chasis')) return '';
+		$x = $this->customer($data);
+		return $x !== '' ? $x : ",\n        kode_cus ='', nama_customer =''";
+	}
 	function insertChasis($data)
     {
 	$tgl_input = date('Y-m-d H:i:s');
@@ -123,7 +139,7 @@ class Mod_chasis extends CI_Model
         tgl_input  		='".$this->db->escape_str((string) $tgl_input)."',
         jumlah  		='".$this->db->escape_str((string) $data['jumlah'])."',
         keterangan 		='".$this->db->escape_str((string) $data['keterangan'])."',
-        user  			='".$this->db->escape_str((string) $data['user'])."'
+        user  			='".$this->db->escape_str((string) $data['user'])."'" . $this->customer($data) . "
 		";
 
 		$this->db->query($sql);
@@ -142,7 +158,7 @@ class Mod_chasis extends CI_Model
         status_chasis  	='S',
         tgl_input  		='".$this->db->escape_str((string) $tgl_input)."',
         jumlah  		='".$this->db->escape_str((string) $data['jumlah'])."',
-        keterangan 		='".$this->db->escape_str((string) $data['keterangan'])."'
+        keterangan 		='".$this->db->escape_str((string) $data['keterangan'])."'" . $this->kosongkan_customer($data) . "
         WHERE chasis_id='".$this->db->escape_str((string) $data['chasis_id'])."'";
 
 		$this->db->query($sql);

@@ -7,7 +7,7 @@
       }
     }
     $ci_kons = get_instance();
-		$query = "SELECT max(kode_cus) AS maxKode FROM tbl_wh_customer";
+		$query = "SELECT max(kode_cus) AS maxKode FROM tbl_customer WHERE kode_cus LIKE 'CS-%'";
 		$hasil = $ci_kons->db->query($query)->row_array();
 		$noOrder = $hasil['maxKode'];
 		$noUrut = (int)substr($noOrder, 3, 4);

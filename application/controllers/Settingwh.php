@@ -24,7 +24,6 @@ class Settingwh extends MY_Controller
         echo show_my_modal('warehouse/modals/modal_tambah_kat', 'tambah-kategori', $data);
         echo show_my_modal('warehouse/modals/modal_tambah_type', 'tambah-type', $data);
         echo show_my_modal('warehouse/modals/modal_tambah_sup', 'tambah-supplier', $data);
-        echo show_my_modal('warehouse/modals/modal_tambah_cus', 'tambah-customer', $data);
         echo show_my_modal('warehouse/modals/modal_tambah_kp', 'tambah-kelompok', $data);
         echo show_my_modal('warehouse/modals/modal_tambah_voucher', 'tambah-voucher', $data);
         echo show_my_modal('warehouse/modals/modal_tambah_kode_po', 'tambah-kode-po', $data);
@@ -508,6 +507,8 @@ class Settingwh extends MY_Controller
     /*Customer*/
     public function prosesTcustomer()
     {
+        // customer dikelola di master After Sales > Customer
+        $this->json(array('status' => 'form', 'msg' => 'Customer dikelola di menu After Sales &rsaquo; Customer.'));
         $this->form_validation->set_rules('nama_customer', 'Nama customer', 'trim|required');
 
         $data     = $this->input->post();
@@ -530,6 +531,8 @@ class Settingwh extends MY_Controller
     }
     public function updateCustomer()
     {
+        // customer dikelola di master After Sales > Customer
+        $this->json(array('status' => 'form', 'msg' => 'Customer dikelola di menu After Sales &rsaquo; Customer.'));
         $id                 = trim($_POST['id']);
         $data['dataCus'] = $this->Mod_settingwh->select_id_customer($id);
 
@@ -538,6 +541,8 @@ class Settingwh extends MY_Controller
 
     public function prosesUcustomer()
     {
+        // customer dikelola di master After Sales > Customer
+        $this->json(array('status' => 'form', 'msg' => 'Customer dikelola di menu After Sales &rsaquo; Customer.'));
 
         $this->form_validation->set_rules('nama_customer', 'Nama Customer', 'trim|required');
 
@@ -561,6 +566,8 @@ class Settingwh extends MY_Controller
     }
     public function deleteCustomer()
     {
+        // customer dikelola di master After Sales > Customer
+        $this->json(array('status' => 'form', 'msg' => 'Customer dikelola di menu After Sales &rsaquo; Customer.'));
         $id = $_POST['id'];
         $result = $this->Mod_settingwh->deleteCus($id);
 

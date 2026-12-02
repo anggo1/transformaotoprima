@@ -70,6 +70,19 @@ $D = $info_default['p']; $pref += Preferensi::$DEFAULT;
 /* bilah simpan */
 .tp2-bilah { position: sticky; bottom: .75rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; background: var(--top-surface); border: 1px solid var(--top-line); border-radius: var(--tp-r); box-shadow: var(--top-shadow-lg); padding: .65rem .9rem; margin-top: .5rem; }
 .tp2-bilah .ket { font-size: 12.5px; color: var(--top-muted); margin-right: auto; }
+/* navigasi bawah per level */
+.tp2-nvrow { display: flex; align-items: center; gap: .5rem; margin-bottom: .45rem; }
+.tp2-nvrow .no { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--top-line-2); color: var(--top-muted); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.tp2-nvrow .no.tengah { background: var(--top-accent); color: #fff; }
+.tp2-nvrow select { flex: 1 1 60%; min-width: 0; }
+.tp2-nvrow input { flex: 1 1 40%; min-width: 0; }
+.tp2-nvhp { border: 1px solid var(--top-line); border-radius: 1.4rem; background: var(--top-line-2); padding: .6rem; max-width: 340px; }
+.tp2-nvhp__layar { height: 90px; border-radius: 1rem; background: repeating-linear-gradient(180deg, var(--top-surface) 0 18px, transparent 18px 26px); opacity: .8; }
+.tp2-nvhp__bar { margin-top: .6rem; height: 60px; background: var(--top-surface); border: 1px solid var(--top-line); border-radius: 1.2rem; display: flex; align-items: center; justify-content: space-around; padding: 0 .25rem; }
+.tp2-nvhp__bar span { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--top-muted); }
+.tp2-nvhp__bar span b { font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.tp2-nvhp__bar span i { font-size: 15px; }
+.tp2-nvhp__bar span.fab { flex: 0 0 48px; height: 48px; border-radius: 50%; background: var(--top-accent); color: #fff; justify-content: center; margin-top: -22px; box-shadow: 0 6px 16px rgba(var(--top-accent-rgb), .4); }
 .tp2-fav { list-style: none; margin: 0; padding: 0; }
 .tp2-fav li { display: flex; align-items: center; gap: .5rem; padding: .45rem .3rem; border-bottom: 1px dashed var(--top-line); font-size: 13px; }
 .tp2-fav li span { flex: 1 1 auto; }
@@ -243,7 +256,7 @@ $D = $info_default['p']; $pref += Preferensi::$DEFAULT;
     <p class="tp2-tabdesc">Khusus layar kecil: HP, tablet dan aplikasi Android.</p>
     <div class="row">
         <div class="col-lg-4"><?php echo $kartu('<i class="fas fa-shoe-prints"></i>', 'Navigasi bawah',
-            $opsi('nav_hp', 'Y', 'Tampil', 'Beranda, Favorit, Cari menu, Tampilan, Menu', '<i class="fas fa-grip-horizontal"></i>')
+            $opsi('nav_hp', 'Y', 'Tampil', 'Tombol sesuai pengaturan level Anda', '<i class="fas fa-grip-horizontal"></i>')
           . $opsi('nav_hp', 'N', 'Sembunyi', 'Pakai tombol menu di kiri atas saja', '<i class="fas fa-eye-slash"></i>')
           . '<div class="small text-muted px-1">Hanya pada gaya Sinar Express.</div>'); ?></div>
         <div class="col-lg-4"><?php echo $kartu('<i class="fas fa-text-height"></i>', 'Ukuran huruf di HP',
@@ -254,6 +267,34 @@ $D = $info_default['p']; $pref += Preferensi::$DEFAULT;
             $opsi('kepadatan_hp', 'ikut', 'Ikuti pengaturan Komputer', '', '<i class="fas fa-link"></i>')
           . $opsi('kepadatan_hp', 'ringkas', 'Ringkas', 'Lebih banyak data di layar kecil', '<i class="fas fa-bars"></i>')); ?></div>
     </div>
+<?php if ($admin) { ?>
+    <div class="tp2-kartu tp2-navlv" style="height:auto">
+        <div class="tp2-kartu__h"><i class="fas fa-th-large"></i><span>Menu mengambang (navigasi bawah) per level pengguna</span><span class="badge badge-light ml-auto" style="font-weight:500">Administrator</span></div>
+        <div class="tp2-kartu__b">
+            <div class="row">
+                <div class="col-lg-7">
+                    <div class="small text-muted mb-2">Pilih level, lalu tentukan tombol yang tampil di navigasi bawah HP / aplikasi untuk level itu (maks. 5). Tombol ke-3 menjadi tombol bulat di tengah. Menu yang tidak dimiliki hak akses pengguna otomatis disembunyikan.</div>
+                    <div class="form-group mb-2">
+                        <label class="small mb-1">Level pengguna</label>
+                        <select class="form-control" id="nv-level">
+                            <?php foreach ($levels as $lv) { ?><option value="<?php echo (int) $lv->id_level; ?>"><?php echo $e($lv->nama_level); ?></option><?php } ?>
+                        </select>
+                        <div class="small mt-1" id="nv-status"></div>
+                    </div>
+                    <div id="nv-slot"></div>
+                    <div class="d-flex flex-wrap mt-2" style="gap:.5rem">
+                        <button type="button" class="btn tp2-btn-ungu" id="nv-simpan"><i class="fas fa-save mr-1"></i>Simpan untuk level ini</button>
+                        <button type="button" class="btn tp2-btn-merah" id="nv-hapus"><i class="fas fa-undo mr-1"></i>Kembalikan ke bawaan</button>
+                    </div>
+                </div>
+                <div class="col-lg-5 mt-3 mt-lg-0">
+                    <div class="small text-muted mb-1">Pratinjau di HP</div>
+                    <div class="tp2-nvhp"><div class="tp2-nvhp__layar"></div><div class="tp2-nvhp__bar" id="nv-pratinjau"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
 </div>
 
 <div class="tp2-bilah">
@@ -335,6 +376,81 @@ $(function () {
     $('#tp-reset-def').on('click', function () {
         tanya('Kembalikan default ke bawaan sistem?', 'Default buatan Administrator dihapus. Pengguna yang belum mengubah tampilannya kembali ke gaya bawaan (Sinar Express).', function () { kirim('Tampilan/reset_default', {}); }, true);
     });
+    /* ---------- navigasi bawah HP per level (Administrator) ---------- */
+    if ($('#nv-level').length) {
+        var NV = { aksi: [], menu: [] }, $slot = $('#nv-slot');
+        function esc(t) { return $('<div>').text(t == null ? '' : t).html(); }
+        function info(k) {
+            var r = null;
+            $.each(NV.aksi.concat(NV.menu), function (i, x) { if (x.k === k) { r = x; return false; } });
+            return r;
+        }
+        function opsiHtml() {
+            var h = '<option value="">— kosong —</option><optgroup label="Tombol khusus">';
+            $.each(NV.aksi, function (i, x) { h += '<option value="' + esc(x.k) + '">' + esc(x.nama) + '</option>'; });
+            h += '</optgroup>';
+            var grup = null;
+            $.each(NV.menu, function (i, x) {
+                if (x.grup !== grup) { if (grup !== null) h += '</optgroup>'; grup = x.grup; h += '<optgroup label="' + esc(grup) + '">'; }
+                h += '<option value="' + esc(x.k) + '">' + esc(x.nama) + '</option>';
+            });
+            if (grup !== null) h += '</optgroup>';
+            return h;
+        }
+        function isiSlot(items) {
+            var o = opsiHtml(), h = '';
+            for (var i = 0; i < 5; i++) {
+                h += '<div class="tp2-nvrow"><span class="no' + (i === 2 ? ' tengah' : '') + '" title="' + (i === 2 ? 'Tombol bulat di tengah' : '') + '">' + (i + 1) + '</span>'
+                   + '<select class="form-control form-control-sm nv-k">' + o + '</select>'
+                   + '<input type="text" class="form-control form-control-sm nv-l" maxlength="16" placeholder="Label (opsional)"></div>';
+            }
+            $slot.html(h);
+            $.each(items || [], function (i, it) {
+                var $r = $slot.find('.tp2-nvrow').eq(i);
+                if (info(it.k)) $r.find('.nv-k').val(it.k); else if (it.k) $r.find('.nv-k').append('<option value="' + esc(it.k) + '">(tanpa hak akses) ' + esc(it.k) + '</option>').val(it.k);
+                $r.find('.nv-l').val(it.label || '');
+            });
+            pratinjau();
+        }
+        function pratinjau() {
+            var t = [];
+            $slot.find('.tp2-nvrow').each(function () {
+                var k = $(this).find('.nv-k').val(); if (!k) return;
+                var x = info(k) || { nama: k, icon: 'far fa-circle' };
+                t.push({ nama: $.trim($(this).find('.nv-l').val()) || x.nama, icon: x.icon || 'far fa-circle' });
+            });
+            var h = '';
+            $.each(t, function (i, x) {
+                var fab = t.length >= 3 && i === 2;
+                h += '<span class="' + (fab ? 'fab' : '') + '"><i class="' + esc(x.icon) + '"></i>' + (fab ? '' : '<b>' + esc(x.nama) + '</b>') + '</span>';
+            });
+            $('#nv-pratinjau').html(h || '<span><b>Kosong</b></span>');
+        }
+        function muat() {
+            $('#nv-status').html('<span class="text-muted"><i class="fas fa-spinner fa-spin mr-1"></i>Memuat…</span>');
+            $.getJSON(TOP.siteUrl + 'Tampilan/nav_hp/' + $('#nv-level').val()).done(function (r) {
+                if (!r || !r.status) { $('#nv-status').text((r && r.pesan) || 'Gagal memuat.'); return; }
+                NV.aksi = r.aksi; NV.menu = r.menu; isiSlot(r.items);
+                $('#nv-status').html(r.diatur ? '<span class="text-success"><i class="fas fa-check-circle mr-1"></i>Level ini memakai susunan sendiri</span>'
+                    : '<span class="text-muted"><i class="fas fa-info-circle mr-1"></i>Level ini memakai susunan bawaan (Beranda, Favorit, Cari, Tampilan, Menu)</span>');
+            }).fail(function (x) { $('#nv-status').text((x.responseJSON && x.responseJSON.pesan) || 'Gagal memuat.'); });
+        }
+        $('#nv-level').on('change', muat);
+        $slot.on('change input', '.nv-k, .nv-l', pratinjau);
+        $('#nv-simpan').on('click', function () {
+            var d = [{ name: 'id_level', value: $('#nv-level').val() }];
+            $slot.find('.tp2-nvrow').each(function () { var k = $(this).find('.nv-k').val(); if (k) { d.push({ name: 'k[]', value: k }); d.push({ name: 'label[]', value: $(this).find('.nv-l').val() }); } });
+            $.post(TOP.siteUrl + 'Tampilan/nav_hp_simpan', $.param(d), null, 'json').done(function (r) { pesan(!!(r && r.status), (r && r.pesan) || 'Gagal menyimpan.'); if (r && r.status) muat(); })
+                .fail(function (x) { pesan(false, (x.responseJSON && x.responseJSON.pesan) || 'Gagal menyimpan.'); });
+        });
+        $('#nv-hapus').on('click', function () {
+            tanya('Kembalikan navigasi HP level ini?', 'Level ini kembali memakai susunan bawaan.', function () {
+                $.post(TOP.siteUrl + 'Tampilan/nav_hp_hapus', { id_level: $('#nv-level').val() }, null, 'json').done(function (r) { pesan(!!(r && r.status), r && r.pesan); muat(); });
+            }, true);
+        });
+        muat();
+    }
+
     $('#tp-fav').on('click', '.tp-up', function () { var li = $(this).closest('li'); li.prev().before(li); })
         .on('click', '.tp-down', function () { var li = $(this).closest('li'); li.next().after(li); })
         .on('click', '.tp-del', function () { $(this).closest('li').remove(); });

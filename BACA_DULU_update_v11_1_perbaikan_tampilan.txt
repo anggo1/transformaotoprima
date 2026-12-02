@@ -1,0 +1,43 @@
+TOP ERP - Update v11.1: perbaikan modal hitam, default tampilan, navigasi HP per level
+=====================================================================================
+Pemasangan: upload file di bawah ke server (timpa). Database: jalankan
+database/migrasi_v11_1_nav_hp_level.sql (opsional - tabel juga dibuat otomatis).
+Setelah upload, tekan Ctrl+F5 sekali di browser (CSS sudah diberi versi baru 1.2.0).
+
+PERBAIKAN
+1. Modal tertutup hitam semua
+   Penyebab: animasi halaman (fill-mode "both") membuat wadah konten menjadi lapisan
+   tersendiri, sehingga modal berada DI BAWAH lapisan gelap Bootstrap.
+   Perbaikan: animasi memakai "backwards" + pengaman saat modal terbuka (berlaku juga
+   untuk gaya kartu Floating & Aqua dan tampilan HP).
+
+2. "Jadikan default semua pengguna" (dengan centang "Terapkan juga ...") tidak berubah
+   - Default kini dicek setiap membuka halaman (sebelumnya baru ikut setelah 1 menit).
+   - Penanda versi default memakai sidik isi data (sebelumnya per detik; dua simpanan
+     dalam detik yang sama tidak terdeteksi).
+   - Tombol bintang favorit, ganti bahasa, dan "Simpan untuk saya" kini hanya menyimpan
+     pilihan yang BERBEDA dari default. Sebelumnya seluruh tampilan ikut tersimpan,
+     sehingga pengguna dianggap "sudah mengubah tampilan" dan tidak ikut default.
+   - Saat dicentang "Terapkan juga...", posisi menu samping (terbuka/ciut) yang
+     tersimpan di browser tiap pengguna juga ikut di-reset.
+   Catatan: pengguna yang SEBELUM update ini sudah terlanjur tersimpan penuh, cukup
+   lakukan sekali "Jadikan default" dengan centang "Terapkan juga...".
+
+FITUR BARU: Menu mengambang (navigasi bawah HP) per level
+   Tampilan & Bahasa > tab HP & Aplikasi > kartu "Menu mengambang ... per level pengguna"
+   (hanya Super Admin / Admin System).
+   - Pilih level, isi maks. 5 tombol: tombol khusus (Beranda, Favorit, Cari menu,
+     Tampilan, Menu, Keluar) atau menu apa pun yang dimiliki level tsb.
+   - Label boleh diganti (maks. 16 huruf). Tombol ke-3 = tombol bulat di tengah.
+   - Menu yang tidak dimiliki hak akses pengguna otomatis disembunyikan.
+   - "Kembalikan ke bawaan" = Beranda, Favorit, Cari, Tampilan, Menu.
+
+FILE (7 + 1 SQL):
+application/libraries/Preferensi.php
+application/core/MY_Controller.php
+application/controllers/Tampilan.php
+application/views/tampilan/index.php
+application/views/templates/header.php
+application/views/templates/menu.php
+assets/dist/css/top-sinar.css
+database/migrasi_v11_1_nav_hp_level.sql

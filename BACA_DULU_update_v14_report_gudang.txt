@@ -1,0 +1,51 @@
+TOP ERP - Update v14: 8 report gudang dibangun ulang
+=====================================================
+Syarat: v11.1 - v13 sudah terpasang. Tidak ada perubahan struktur database.
+Pemasangan: upload file di bawah (timpa). Opsional: jalankan database/migrasi_v14_report_gudang.sql
+(hanya merapikan nama menu "List P O" -> "List PO", "Report Perbarang" -> "Report Per Barang").
+
+MASALAH LAMA YANG DIPERBAIKI
+- Parameter tanggal dikirim salah (?date1 tanpa "=") & parsing manual -> ratusan peringatan di log
+- Tombol Detail memanggil model yang tidak dimuat (error)
+- Tombol HAPUS dokumen langsung dari report (PO, PO Masuk, Part Order, Penerimaan, Pengeluaran) tanpa
+  mengembalikan stok -> dihapus. Report kini hanya untuk melihat; ubah/hapus di menu transaksinya.
+- Jumlah diterima / terkirim tidak pernah benar (kolom jml_masuk tidak ter-update)
+  -> kini dihitung dari Part Masuk PO (untuk PO & Part Order) dan Part Keluar PO (untuk PO Masuk)
+- Report Perbarang hanya membaca pengeluaran PK -> kini semua gerakan stok
+- Report Return join ke kolom yang salah
+
+FITUR SAMA DI KE-8 REPORT
+- Filter: periode, gudang, status/jenis, supplier/customer/kategori, cari
+- Kartu ringkasan (jumlah dokumen, nilai, terbuka, % diterima/dikirim, perlu dicek)
+- Tabel: klik judul kolom untuk urut, baris total, klik baris = rincian item
+- Tab Rekap: per supplier/customer, kelompok customer, gudang, jenis, status, bulan, pembuat
+- Kolom "Perlu dicek": qty 0, tanpa harga, tanpa supplier/customer, tujuan kosong/"test", no. PO tidak dikenali
+- Excel: daftar, semua item/rincian, rekap; tombol Cetak
+
+PER REPORT
+1. List PO            : status penerimaan (Belum/Sebagian/Lengkap), sisa qty & nilai, umur PO terbuka
+2. List PO Masuk      : status pengiriman ke customer, sisa, umur, rekap per kelompok customer
+3. List Part Order    : sama seperti PO + gudang & item BO
+4. List Penawaran     : harga list, diskon, nilai net, total+PPN, status Penawaran/DO/Invoice, % jadi invoice
+5. Report Per Barang  : masuk PO/non-PO/retur, keluar umum/PO customer/WO, penyesuaian, nilai, stok sekarang;
+                        klik barang = semua transaksinya; tombol ke Kartu Stok
+6. Penerimaan Barang  : per dokumen, dengan PO vs non-PO, PO/SJ/invoice supplier
+7. Pengeluaran Barang : gabungan Part Keluar umum/PK, antar gudang (oper stock), PO customer, WO service
+8. Report Barang Return: penerimaan bertanda "part return"
+
+Catatan: ReportWhPartorder/cetak tetap ada (dipakai report After Sales). Tombol "hapus PO" di
+report Job Time After Sales yang memanggil ReportWhPo/deletePo (salah alamat) tidak lagi berfungsi.
+
+File:
+  application/libraries/Lapwh_report.php
+  application/models/warehouse/Mod_lapwh.php
+  application/views/warehouse/report_wh/lapwh.php
+  application/controllers/ReportWhPo.php
+  application/controllers/ReportWhPoMasuk.php
+  application/controllers/ReportWhPartorder.php
+  application/controllers/ReportWhPenawaran.php
+  application/controllers/ReportWhPerbarang.php
+  application/controllers/ReportWhMasuk.php
+  application/controllers/ReportWhKeluar.php
+  application/controllers/ReportWhReturn.php
+  database/migrasi_v14_report_gudang.sql (opsional)

@@ -1,0 +1,82 @@
+TOP ERP - Update v13: Customer tunggal, Report Stock Opname baru, hapus tabel tak terpakai
+==========================================================================================
+Syarat: update v11.1 & v12 sudah terpasang.
+
+LANGKAH PEMASANGAN DI SERVER
+1. BACKUP database:  mysqldump -u root -p --routines db_transforma_oto_prima > backup_sebelum_v13.sql
+2. Upload semua file di folder application/ (timpa).
+3. Jalankan database/migrasi_v13_customer_opname.sql            (WAJIB)
+4. Jalankan database/hapus_tabel_tidak_terpakai_v13.sql         (hapus tabel; baca catatan ci_sessions di dalamnya)
+5. Buka After Sales > Customer > "Hubungkan Marketing" untuk menghubungkan nama customer lama di Chasis,
+   lalu "Cek data ganda" untuk menggabungkan customer dobel (mis. CS-0014 vs CS-0038 Trans Ocean).
+
+1. CUSTOMER TUNGGAL (master = After Sales > Customer, tabel tbl_customer)
+- Halaman Customer baru: kelompok customer (Bus & Pariwisata, Transportasi & Logistik, Pemerintahan, dll.),
+  filter per kelompok, ringkasan transaksi tiap customer di After Sales, Gudang & Marketing,
+  detail riwayat transaksi lintas modul, ekspor Excel, ubah kelompok banyak customer sekaligus.
+- Gabungkan customer ganda: semua transaksi (WO, estimasi, PO masuk, part keluar PO, chasis,
+  penjualan unit, diskon) pindah ke customer tujuan, lalu customer ganda dihapus.
+- Hubungkan data Marketing: nama customer yang dulu diketik bebas di Chasis dicocokkan ke master
+  (saran otomatis termasuk singkatan, mis. SJML -> PT. SINAR JAYA MEGAH LANGGENG), atau buat customer
+  baru, atau tandai "Bukan customer" (STOCK / DEMO / pameran).
+- Customer tidak bisa dihapus bila masih punya transaksi; nama tidak boleh dobel.
+- Ganti nama customer otomatis memperbarui nama di semua transaksi.
+- Marketing > Stock Chasis: kolom Customer kini memilih dari master (kode_cus tersimpan).
+- Gudang: semua query memakai tbl_customer langsung; tab Customer di Pengaturan Gudang diarahkan ke
+  master (tidak ada lagi form customer terpisah). VIEW tbl_wh_customer dihapus.
+
+2. REPORT STOCK OPNAME (Warehouse Report > Report Stock Opname, juga Report Accounting > Report Stok Opname)
+- Membaca sistem opname baru (menu "Stock Opname"): snapshot, hitung ulang, approval, jurnal.
+- Kartu ringkasan: dokumen, item dihitung, akurasi item, selisih lebih/kurang (qty & Rp), neto, akurasi nilai.
+- Tab Ringkasan dokumen, Barang selisih (filter lebih/kurang/hitung ulang/belum dihitung, kategori, cari),
+  Analisis (per kategori, rak paling bermasalah, barang berulang selisih), Arsip opname lama (baca saja).
+- Ekspor Excel per tab & cetak.
+- Menu "Stock Opname" lama dinonaktifkan; tombol "generate" lama (menimpa stok tanpa jejak/jurnal) dihapus
+  dari laporan. Menu "Stock Opname (Baru)" berganti nama menjadi "Stock Opname".
+- Perbaikan: report lama tidak pernah tampil karena parameter tanggal salah kirim (?date1 tanpa "=").
+
+3. PERBAIKAN LAIN
+- Pencarian barang (cariKode) di PO, Part Order, Part PK, Estimasi, Surat Jalan, Part Keluar, Part Masuk
+  Non PO, Inventory, Body Repair, Akuntansi gagal karena kolom d.type_mesin tidak ada -> diperbaiki,
+  sekaligus query dobel tabel (cross join) yang memperlambat.
+
+4. TABEL DIHAPUS (lihat hapus_tabel_tidak_terpakai_v13.sql)
+  jenis_file, profil_system, tbl_wh_detail_stok, tbl_wh_wo_keluar, tbl_wh_customer_lama, VIEW tbl_wh_customer
+  ci_sessions: opsional, hanya bila config.php server memakai sess_driver = 'files'.
+  tbl_wh_opname & tbl_wh_detail_opname TIDAK dihapus (masih dibaca Laporan Gudang & arsip opname).
+File:
+  application/controllers/Customer.php
+  application/controllers/ReportOpname.php
+  application/controllers/ReportAccOpname.php
+  application/controllers/Settingwh.php
+  application/models/Mod_customer.php
+  application/models/warehouse/Mod_lapopname.php
+  application/views/service/customer.php
+  application/views/warehouse/report_wh/opname_v2.php
+  application/views/warehouse/setting_panel.php
+  application/views/warehouse/modals/modal_tambah_cus.php
+  application/views/marketing/modals/modal_tambah_chasis.php
+  application/models/marketing_model/Mod_chasis.php
+  application/models/Mod_po_masuk.php
+  application/models/Mod_settingwh.php
+  application/models/Mod_estimasi_penawaran.php
+  application/models/service/Mod_estimasi_penawaran_service.php
+  application/models/warehouse/Mod_reportwhpo_masuk.php
+  application/models/warehouse/Mod_reportwhpenawaran.php
+  application/models/warehouse/Mod_lapgudang.php
+  application/models/warehouse/Mod_part_keluar_po.php
+  application/models/accounting/Mod_acctrx.php
+  application/models/marketing_model/Mod_spk.php
+  application/models/marketing_model/Mod_chasis_retail.php
+  application/models/Mod_inventory.php
+  application/models/Mod_purchaseorder.php
+  application/models/Mod_partorder.php
+  application/models/Mod_partpk.php
+  application/models/warehouse/Mod_surat_jalan.php
+  application/models/warehouse/Mod_part_keluar.php
+  application/models/warehouse/Mod_stokopname.php
+  application/models/warehouse/Mod_part_masuknpo.php
+  application/models/accounting/Mod_saldo.php
+  application/models/accounting/Mod_jurnal.php
+  application/models/body_repair_model/Mod_busmasuk.php
+  application/models/body_repair_model/Mod_bast.php

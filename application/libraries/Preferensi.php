@@ -125,11 +125,19 @@ class Preferensi
         return $o;
     }
 
+    /**
+     * Simpan pilihan pengguna. Yang disimpan hanya pilihan yang BERBEDA dari default
+     * Administrator (+ menu favorit), sehingga pilihan lain tetap mengikuti default
+     * bila default diubah. Mengembalikan preferensi efektif (lengkap).
+     */
     public function simpan($idUser, array $p)
     {
         if ( ! $this->buat_tabel()) return false;
         $p = $this->bersihkan($p);
-        $row = array('data' => json_encode($p), 'updated_at' => date('Y-m-d H:i:s'));
+        $def = $this->default_sistem();
+        $simpan = array();
+        foreach ($p as $k => $v) if ($k === 'favorit' || ! isset($def[$k]) || $def[$k] !== $v) $simpan[$k] = $v;
+        $row = array('data' => json_encode($simpan), 'updated_at' => date('Y-m-d H:i:s'));
         $ada = $this->CI->db->where('id_user', (int) $idUser)->count_all_results(self::TABEL);
         if ($ada) $this->CI->db->where('id_user', (int) $idUser)->update(self::TABEL, $row);
         else $this->CI->db->insert(self::TABEL, $row + array('id_user' => (int) $idUser));
@@ -148,6 +156,10 @@ class Preferensi
         if ( ! $this->buat_tabel()) return false;
         $p = $this->bersihkan($p); $p['favorit'] = array();
         $d = $p + array('_oleh' => mb_substr((string) $oleh, 0, 60), '_waktu' => date('Y-m-d H:i:s'));
+        // tanda "diterapkan ke semua": dipakai browser pengguna untuk melupakan posisi menu samping tersimpan
+        $lama = $this->baca(0);
+        if ($paksa) $d['_paksa'] = date('YmdHis');
+        elseif ( ! empty($lama['_paksa'])) $d['_paksa'] = (string) $lama['_paksa'];
         $row = array('data' => json_encode($d), 'updated_at' => date('Y-m-d H:i:s'));
         $db = $this->CI->db;
         if ($db->where('id_user', 0)->count_all_results(self::TABEL)) $db->where('id_user', 0)->update(self::TABEL, $row);
@@ -194,8 +206,95 @@ class Preferensi
     public function versi_default()
     {
         if ( ! $this->tabel_ada()) return '';
-        $r = $this->CI->db->select('updated_at')->get_where(self::TABEL, array('id_user' => 0), 1)->row();
-        return $r ? (string) $r->updated_at : '';
+        // sidik isi + waktu: tetap terdeteksi walau default disimpan dua kali dalam detik yang sama
+        $r = $this->CI->db->select('data, updated_at')->get_where(self::TABEL, array('id_user' => 0), 1)->row();
+        return $r ? md5((string) $r->data . '|' . (string) $r->updated_at) : '';
+    }
+
+    /** cap waktu terakhir default "diterapkan ke semua pengguna" ('' bila belum pernah) */
+    public function versi_paksa()
+    {
+        if ( ! $this->tabel_ada()) return '';
+        $d = $this->baca(0);
+        return isset($d['_paksa']) ? (string) $d['_paksa'] : '';
+    }
+
+    /* ==========================================================================
+       Navigasi bawah HP (menu mengambang) per level pengguna
+       Tabel tbl_nav_hp_level: id_level, data JSON [{k,label}], maks 5 tombol.
+       k = "act:beranda|favorit|cari|tampilan|menu" atau "link:<link submenu>".
+       Tombol ke-3 tampil sebagai tombol bulat di tengah.
+       ========================================================================== */
+    const TABEL_NAV = 'tbl_nav_hp_level';
+
+    public static $NAV_AKSI = array(
+        'beranda'  => array('Beranda', 'Home', 'fas fa-home'),
+        'favorit'  => array('Favorit', 'Favorites', 'fas fa-star'),
+        'cari'     => array('Cari menu', 'Search', 'fas fa-search'),
+        'tampilan' => array('Tampilan', 'Display', 'fas fa-palette'),
+        'menu'     => array('Menu', 'Menu', 'fas fa-bars'),
+        'keluar'   => array('Keluar', 'Log out', 'fas fa-sign-out-alt'),
+    );
+
+    /** susunan bawaan (bila level belum diatur) */
+    public static function nav_bawaan()
+    {
+        return array(array('k' => 'act:beranda', 'label' => ''), array('k' => 'act:favorit', 'label' => ''), array('k' => 'act:cari', 'label' => ''),
+            array('k' => 'act:tampilan', 'label' => ''), array('k' => 'act:menu', 'label' => ''));
+    }
+
+    public function nav_tabel()
+    {
+        $db = $this->CI->db;
+        if ($db->table_exists(self::TABEL_NAV)) return true;
+        $db->query('CREATE TABLE IF NOT EXISTS ' . self::TABEL_NAV . ' (id_level INT NOT NULL PRIMARY KEY, data TEXT, updated_at DATETIME NULL)');
+        $db->data_cache = array();
+        return $db->table_exists(self::TABEL_NAV);
+    }
+
+    public function nav_bersihkan($items)
+    {
+        $o = array(); $ada = array();
+        foreach ((array) $items as $it) {
+            if (count($o) >= 5) break;
+            $k = is_array($it) ? trim((string) ($it['k'] ?? '')) : trim((string) $it);
+            $lb = is_array($it) ? trim(strip_tags((string) ($it['label'] ?? ''))) : '';
+            if ($k === '' || isset($ada[$k])) continue;
+            if (strpos($k, 'act:') === 0) { if ( ! isset(self::$NAV_AKSI[substr($k, 4)])) continue; }
+            elseif (strpos($k, 'link:') === 0) { $l = substr($k, 5); if ($l === '' || $l === '#' || strlen($l) > 120) continue; }
+            else continue;
+            $ada[$k] = 1;
+            $o[] = array('k' => $k, 'label' => mb_substr($lb, 0, 16));
+        }
+        return $o;
+    }
+
+    /** susunan untuk level; $diatur diisi true bila level punya susunan sendiri */
+    public function nav_level($idLevel, &$diatur = null)
+    {
+        $diatur = false;
+        if ( ! $this->CI->db->table_exists(self::TABEL_NAV)) return self::nav_bawaan();
+        $r = $this->CI->db->get_where(self::TABEL_NAV, array('id_level' => (int) $idLevel), 1)->row();
+        if ( ! $r) return self::nav_bawaan();
+        $d = $this->nav_bersihkan(json_decode((string) $r->data, true));
+        if ( ! $d) return self::nav_bawaan();
+        $diatur = true;
+        return $d;
+    }
+
+    public function nav_simpan($idLevel, $items)
+    {
+        if ( ! $this->nav_tabel()) return false;
+        $d = $this->nav_bersihkan($items);
+        $db = $this->CI->db;
+        $db->where('id_level', (int) $idLevel)->delete(self::TABEL_NAV);
+        if ($d) $db->insert(self::TABEL_NAV, array('id_level' => (int) $idLevel, 'data' => json_encode($d), 'updated_at' => date('Y-m-d H:i:s')));
+        return $d;
+    }
+
+    public function nav_hapus($idLevel)
+    {
+        if ($this->CI->db->table_exists(self::TABEL_NAV)) $this->CI->db->where('id_level', (int) $idLevel)->delete(self::TABEL_NAV);
     }
 
     /** atribut <html> untuk CSS */

@@ -386,7 +386,7 @@ class Mod_lapgudang extends CI_Model
     {
         $B = $this->barang();
         $sup = array(); foreach ($this->db->select('kode_sup, nama_sup')->get('tbl_wh_supplier')->result() as $r) $sup[$r->kode_sup] = $r->nama_sup;
-        $cus = array(); foreach ($this->db->select('kode_cus, nama_cus')->get('tbl_wh_customer')->result() as $r) $cus[$r->kode_cus] = $r->nama_cus;
+        $cus = array(); foreach ($this->db->select('kode_cus, nama_cus')->get('tbl_customer')->result() as $r) $cus[$r->kode_cus] = $r->nama_cus;
         $hasil = array('AP' => array(), 'AR' => array());
         $t0 = strtotime($tgl);
         $pasang = array(

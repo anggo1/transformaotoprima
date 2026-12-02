@@ -31,6 +31,7 @@ class Login extends CI_Controller {
         $sejak = (int) $this->session->userdata('login_gagal_waktu');
         if ($gagal >= self::MAX_GAGAL && (time() - $sejak) < self::JEDA_DETIK) {
             $sisa = self::JEDA_DETIK - (time() - $sejak);
+            $this->_riwayat_gagal(trim((string) $this->input->post('username')), 'Diblokir sementara: terlalu banyak percobaan');
             $this->_out(array('error' => TRUE, 'pesan' => 'Terlalu banyak percobaan. Coba lagi dalam ' . $sisa . ' detik.'));
             return;
         }
@@ -45,10 +46,12 @@ class Login extends CI_Controller {
 
             if ( ! hash_verified($password, $db->password) && ! hash_verified(anti_injection($password), $db->password)) {
                 $this->_gagal();
+                $this->_riwayat_gagal($username, 'Password salah', $db);
                 $this->_out(array('error' => TRUE, 'pesan' => 'Username atau Password Salah!'));
                 return;
             }
             if (isset($db->is_active) && $db->is_active === 'N') {
+                $this->_riwayat_gagal($username, 'Akun tidak aktif', $db);
                 $this->_out(array('error' => TRUE, 'pesan' => 'Akun Anda tidak aktif. Hubungi administrator.'));
                 return;
             }
@@ -78,20 +81,44 @@ class Login extends CI_Controller {
             if ($this->db->field_exists('terakhir_login', 'tbl_user'))
                 $this->db->where('id_user', $db->id_user)->update('tbl_user', array('terakhir_login' => date('Y-m-d H:i:s')));
 
+            $this->_riwayat('login', 'Masuk ke sistem');
             $this->_out(array('status' => TRUE));
         } else {
             $this->_gagal();
+            $this->_riwayat_gagal($username, 'Username tidak terdaftar');
             $this->_out(array('error' => TRUE, 'pesan' => 'Username atau Password belum terdaftar!'));
         }
     }
 
     public function logout()
     {
+        if ($this->session->userdata('username') != '') $this->_riwayat('logout', 'Keluar dari sistem');
         $this->session->sess_destroy();
         if (ob_get_level() > 0) {
             ob_clean();
         }
         redirect('login');
+    }
+
+    /** riwayat pengguna: masuk / keluar */
+    private function _riwayat($kat, $ket)
+    {
+        try {
+            $this->load->library('riwayat');
+            $this->riwayat->catat($kat, $ket, array('modul' => 'Login', 'aksi' => $kat, 'data' => array()));
+        } catch (\Throwable $e) { log_message('error', 'Riwayat login: ' . $e->getMessage()); }
+    }
+
+    /** riwayat pengguna: gagal masuk (kata sandi tidak pernah dicatat) */
+    private function _riwayat_gagal($username, $alasan, $db = null)
+    {
+        try {
+            $this->load->library('riwayat');
+            $this->riwayat->catat('login_gagal', 'Gagal masuk: ' . $alasan . ' (username "' . mb_substr($username, 0, 40) . '")', array(
+                'modul' => 'Login', 'aksi' => 'login', 'status' => 'gagal', 'pesan' => $alasan, 'data' => array('username' => mb_substr($username, 0, 50)),
+                'id_user' => $db ? (int) $db->id_user : 0, 'username' => mb_substr($username, 0, 50), 'nama' => $db ? (string) $db->full_name : '',
+                'id_level' => $db ? (int) $db->id_level : 0, 'nama_level' => '', 'lokasi' => $db ? (string) $db->lokasi : ''));
+        } catch (\Throwable $e) { log_message('error', 'Riwayat login: ' . $e->getMessage()); }
     }
 
     private function _gagal()
