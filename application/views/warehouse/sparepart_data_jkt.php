@@ -168,11 +168,11 @@ show_my_confirm('stokTipis', 'hapus-part', 'STOK Minimum Aktif Menipis');
 ?>
 
 <script type="text/javascript">
-function testPrint(id){
-			//url: '<?php echo base_url('PurchaseOrder/tampilDetail'); ?>?id_po=' + id_po,
-    window.open('<?php echo base_url('Sparepart/viewsparepart2');?>?id='+id);
-    document.getElementById('print').target = '_blank';
-//popup=window.open(xhr,'print members' 'width=500,height=500');
+function testPrint(id) {
+        // label QR dibuka di modal cetak (tidak pindah halaman / diblokir popup)
+        var u = '<?php echo site_url('LabelBarang/cetak'); ?>?id[]=' + id;
+        if (window.TOP && TOP.cetak) TOP.cetak(u, 'Label QR'); else window.open(u);
+        //
 }
 $(document).ready(function() {
 

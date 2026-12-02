@@ -53,11 +53,11 @@
                                 <td><?php echo $s->nama_part; ?></td>
                                 <td><?php echo $s->stok_akhir; ?></td>
                                 <td><?php echo number_format($s->harga); ?></td>
-                                <td title="Double click Untuk Edit Dan Tekan Enter untuk Simpan"
+                                <td title="Klik untuk ubah, Enter untuk simpan. Isi 10 / 10% (persen) atau Rp 50.000 (nominal per unit)"
                                     onclick="this.contentEditable=true; this.className='inEdit';"
                                     onblur="this.contentEditable=false; this.className='inEdit';"
                                     onkeypress="saveDiskon(event,'<?php echo $s->id_estimasi_penawaran; ?>','<?php echo $s->id_detail; ?>','<?php echo $s->harga; ?>',$(this).html() )">
-                                    <?php echo $s->diskon; ?></td>
+                                    <?php echo (isset($s->diskon_tipe) && $s->diskon_tipe === 'N' && (float) $s->diskon_nilai > 0) ? 'Rp ' . number_format((float) $s->diskon_nilai, 0, ',', '.') : ($s->diskon !== '' && $s->diskon !== null ? $s->diskon . '%' : ''); ?></td>
                                 <td title="Double click Untuk Edit Dan Tekan Enter untuk Simpan"
                                     onclick="this.contentEditable=true; this.className='inEdit';"
                                     onblur="this.contentEditable=false; this.className='inEdit';"

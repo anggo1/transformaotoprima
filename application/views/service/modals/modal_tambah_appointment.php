@@ -34,8 +34,8 @@ $cek = function ($k, $val, $d) use ($v) { return (string) $v($k, $d) === $val ? 
                     </select>
                 </div>
                 <div class="form-group col-md-6"><label>Kendaraan yang pernah diservis</label>
-                    <select class="form-control sa-riwayat"><option value="">— pilih customer dahulu —</option></select>
-                    <small class="text-muted">Pilih untuk mengisi VIN, no. mesin, no. polisi, tipe & km otomatis.</small>
+                    <select class="form-control sa-riwayat" data-kecuali="<?php echo $r ? (int) $r->id : 0; ?>"><option value="">— pilih customer dahulu —</option></select>
+                    <small class="text-muted">Ketik no. polisi / VIN / tipe untuk mencari. Mengisi VIN, no. mesin, no. polisi, tipe, reg. date &amp; histori km/tanggal service terakhir.</small>
                 </div>
             </div>
             <div class="form-row">
@@ -43,8 +43,10 @@ $cek = function ($k, $val, $d) use ($v) { return (string) $v($k, $d) === $val ? 
                 <div class="form-group col-md-3"><label>Tipe kendaraan</label><input name="vehicle_type" class="form-control" value="<?php echo html_escape($v('type')); ?>" placeholder="mis. Actros 2644"></div>
                 <div class="form-group col-md-3"><label>VIN / no. rangka</label><input name="vin" class="form-control text-uppercase" value="<?php echo html_escape($v('vin')); ?>"></div>
                 <div class="form-group col-md-3"><label>No. mesin</label><input name="engine_no" class="form-control text-uppercase" value="<?php echo html_escape($v('engine_no')); ?>"></div>
-                <div class="form-group col-md-3"><label>Kilometer (mileage)</label><input name="mileage" class="form-control" inputmode="numeric" value="<?php echo html_escape($v('mileage')); ?>"></div>
-                <div class="form-group col-md-3"><label>Service terakhir</label><input type="date" name="last_service_date" class="form-control" value="<?php echo $tg('last_service_date'); ?>"></div>
+                <div class="form-group col-md-3"><label>KM saat ini (unit masuk)</label><input name="mileage" class="form-control" inputmode="numeric" value="<?php echo html_escape($v('mileage')); ?>" placeholder="km aktual sekarang"></div>
+                <div class="form-group col-md-3"><label>Service terakhir (tanggal)</label><input type="date" name="last_service_date" class="form-control" value="<?php echo $tg('last_service_date'); ?>"></div>
+                <div class="form-group col-md-3"><label>KM service terakhir</label><input name="last_mileage" class="form-control" inputmode="numeric" value="<?php echo html_escape($v('last_mileage')); ?>" placeholder="otomatis dari histori"></div>
+                <div class="form-group col-md-3"><label>Registration date <small class="text-muted">(1st reg.)</small></label><input type="date" name="reg_date" class="form-control" value="<?php echo $tg('reg_date'); ?>"></div>
             </div>
             <div class="sa-sec"><i class="fas fa-comment-medical"></i> Keluhan &amp; jenis layanan</div>
             <div class="form-row">

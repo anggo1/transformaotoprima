@@ -135,9 +135,7 @@ class Sparepart_sby extends MY_Controller
                 if($pel1->upload_level=="N"){
                     $upload='';
                 }
-                $lainnya='<a href="#" onclick="testPrint('.$p->id_part.')">
-                <button class="btn btn-sm btn-outline-primary" title="Cetak" data-cetak="'.$p->no_part.'" data-id="'.$p->id_part.'"><i class="fa fa-qrcode"></i>
-                </button></a>';
+                $lainnya = '<button type="button" class="btn btn-sm btn-outline-primary" title="Cetak label QR" onclick="testPrint(' . (int) $p->id_part . ')" data-cetak="' . html_escape($p->no_part) . '" data-id="' . $p->id_part . '"><i class="fa fa-qrcode"></i></button>';
                 $akses_system=$lainnya.$edit.$delete.$upload;
                 $row[] = $akses_system;
                 $data[] = $row;
@@ -210,9 +208,7 @@ class Sparepart_sby extends MY_Controller
                 if($pel1->upload_level=="N"){
                     $upload='';
                 }
-                $lainnya='<a href="#" onclick="testPrint('.$p->id_part.')">
-                <button class="btn btn-sm btn-outline-primary" title="Cetak" data-cetak="'.$p->no_part.'" data-id="'.$p->id_part.'"><i class="fa fa-qrcode"></i>
-                </button></a>';
+                $lainnya = '<button type="button" class="btn btn-sm btn-outline-primary" title="Cetak label QR" onclick="testPrint(' . (int) $p->id_part . ')" data-cetak="' . html_escape($p->no_part) . '" data-id="' . $p->id_part . '"><i class="fa fa-qrcode"></i></button>';
                 $akses_system=$lainnya.$edit.$delete.$upload;
                 $row[] = $akses_system;
                 $data[] = $row;

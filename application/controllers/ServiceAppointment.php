@@ -42,7 +42,7 @@ class ServiceAppointment extends MY_Controller
 			$no++;
 			$j = isset($jenis[$p->status_service]) ? $jenis[$p->status_service] : array($p->status_service ?: '-', 'light');
 			$lewat = $p->dead_line && substr($p->dead_line, 0, 4) !== '0000' && $p->dead_line < $hari;
-			$aksi = '<a class="btn btn-xs btn-outline-secondary" target="_blank" title="Cetak slip appointment" href="' . site_url('ServiceAppointment/cetak/' . $p->id) . '"><i class="fas fa-print"></i></a> ';
+			$aksi = '<button class="btn btn-xs btn-outline-info cetak-appointment" title="Cetak" data-id="' . html_escape($p->wo_no) . '"><i class="fas fa-print"></i></button> ';
 			if ($a->edit_level === 'Y') $aksi .= '<button class="btn btn-xs btn-outline-success update-appointment" title="Ubah" data-id="' . $p->id . '"><i class="fas fa-edit"></i></button> ';
 			if ($a->delete_level === 'Y' && trim((string) $p->pre_order) === '') $aksi .= '<button class="btn btn-xs btn-outline-danger delete-appointment" title="Hapus" data-toggle="modal" data-target="#hapusAppointment" data-id="' . $p->id . '"><i class="fas fa-trash"></i></button>';
 			$data[] = array(
@@ -72,12 +72,13 @@ class ServiceAppointment extends MY_Controller
 	{
 		$k = explode('|', (string) $this->input->get('customer'));
 		$o = array();
-		foreach ($this->Mod_service_appointment->kendaraan($k[0]) as $r) {
+		foreach ($this->Mod_service_appointment->kendaraan($k[0], (int) $this->input->get('kecuali')) as $r) {
 			foreach ($r as $f => $x) $r->$f = trim((string) $x);
-			$kunci = strtoupper($r->vin . '|' . $r->no_pol);
-			if ( ! isset($o[$kunci])) $o[$kunci] = $r;
+			if (substr($r->reg_date, 0, 4) === '0000') $r->reg_date = '';
+			unset($r->id);
+			$o[] = $r;
 		}
-		$this->json(array_values($o));
+		$this->json($o);
 	}
 
 	public function prosesTappointment()
@@ -126,12 +127,16 @@ class ServiceAppointment extends MY_Controller
 		echo json_encode(array('status' => $result > 0 ? '' : 'form', 'msg' => $result > 0 ? 'Data dihapus' : 'Gagal menghapus'));
 	}
 
-	/** slip appointment (A5) untuk pelanggan / bengkel */
+	/** cetak: template standar yang sama dengan After Sales Report (modal + pilihan dokumen) */
+	public function cetakModal()
+	{
+		echo show_my_print('service/modals/modal_cetak_dokumen', 'cetak-appointment', array('jenis' => 'appointment', 'wo' => trim((string) $this->input->post('id')), 'judul' => 'Service Appointment'), ' modal-xl');
+	}
+	/** tautan lama (slip A5) diarahkan ke dokumen standar */
 	public function cetak($id = 0)
 	{
 		$r = $this->Mod_service_appointment->get((int) $id);
 		if ( ! $r) show_404();
-		$cus = $this->db->get_where('tbl_customer', array('kode_cus' => $r->customer))->row();
-		$this->load->view('service/cetak_appointment', array('r' => $r, 'cus' => $cus, 'apl' => $this->db->get('aplikasi', 1)->row()));
+		redirect('ReportService/cetak/appointment/' . rawurlencode($r->wo_no));
 	}
 }

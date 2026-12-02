@@ -211,7 +211,7 @@ $this->db->group_end(); // Tutup kurung utama
         $query = "SELECT max(spk) AS maxKode FROM tbl_af_detail_estimasi_penawaran WHERE spk LIKE '%$date%'";
         $hasil = $ci_kons->db->query($query)->row_array();
         $noOrder = $hasil['maxKode'];
-        $noUrut = (int)substr($noOrder, 8, 4);
+        $noUrut = (int)substr((string) $noOrder, 8, 4);
         $noUrut++;
         $tahun = substr($date, 0, 2);
         $bulan = substr($date, 2, 2);
@@ -220,7 +220,7 @@ $this->db->group_end(); // Tutup kurung utama
         $kode_keluar  = $kd . $tahun . $bulan . sprintf("%04s", $noUrut);
 
         $harga_baru = str_replace(",", "", $price);
-        $grand_total = $price * $hours;
+        $grand_total = round((float) str_replace(",", "", (string) $price) * (float) str_replace(",", ".", trim((string) $hours)));
         $sql = "INSERT INTO tbl_after_sales_detail_wo SET
         id_detail   ='',
         wo_no       ='" . $this->db->escape_str((string) $wo_no) . "',

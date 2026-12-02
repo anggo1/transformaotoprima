@@ -12,6 +12,8 @@
                 }
 
 
+                $tgv = function ($t) { return $t && substr((string) $t, 0, 4) !== '0000' ? date('d/m/Y', strtotime($t)) : ''; };
+                $lastSv = trim($tgv($b->last_service_date ?? '') . ((trim((string) ($b->last_mileage ?? '')) !== '') ? ' / ' . $b->last_mileage . ' km' : ''), ' /');
                 ?>
                 <form id="formPo" name="formPo" method="POST">
                     <div class="row">
@@ -45,7 +47,7 @@
                         </div>
                         <div class="col-3">
                             <label class="col-form-label">Registration No</label>
-                            <input type="text" name="no_reg" id="no_reg" value="" class="form-control"
+                            <input type="text" name="no_reg" id="no_reg" value="<?php echo html_escape($b->no_pol); ?>" class="form-control"
                                 placeholder="No Registration">
                         </div>
                     </div>
@@ -57,17 +59,17 @@
                         </div>
                         <div class="col-3">
                             <label class="col-form-label">Sales designation</label>
-                            <input type="text" name="sales_design" id="sales_design" value="<?php echo $b->sa_name; ?>" class="form-control"
+                            <input type="text" name="sales_design" id="sales_design" value="<?php echo html_escape($b->type); ?>" class="form-control"
                                 placeholder="Sales designation">
                         </div>
                         <div class="col-3">
                             <label class="col-form-label">Date/time received</label>
-                            <input type="text" name="date_received" id="date_received" value="" class="form-control"
+                            <input type="text" name="date_received" id="date_received" value="<?php echo $tgv($b->date_open_wo) . ' ' . substr((string) $b->clockin, 0, 5); ?>" class="form-control"
                                 placeholder="Date Received">
                         </div>
                         <div class="col-3">
                             <label class="col-form-label">Millage/Km</label>
-                            <input type="text" name="millage" id="millage" value="" class="form-control"
+                            <input type="text" name="millage" id="millage" value="<?php echo html_escape($b->mileage); ?>" class="form-control"
                                 placeholder="Millage / Km">
                         </div>
                     </div>
@@ -97,13 +99,13 @@
                         <div class="col-3">
                             <label class="col-form-label">Last Service
                                 date/millage/km</label>
-                            <input type="text" name="last_km" id="last_km" value="" class="form-control"
+                            <input type="text" name="last_km" id="last_km" value="<?php echo html_escape($lastSv); ?>" class="form-control"
                                 placeholder="Last Service date/millage/km">
                         </div>
                         <div class="col-3">
                             <label class="col-form-label">Date of 1st
                                 registration</label>
-                            <input type="text" name="date_of_regis" id="date_of_regis" value="" class="form-control"
+                            <input type="text" name="date_of_regis" id="date_of_regis" value="<?php echo $tgv($b->reg_date ?? ''); ?>" class="form-control"
                                 placeholder="Date of 1st registration">
                         </div>
                         <div class="col-3">
@@ -120,11 +122,15 @@
 
 
 
-                    <div class="form-group row">
-                        <label for="Nama Konsumen" class="col-sm-2 col-form-label"></label>
-                        <div class="col-sm-4">
-
+                    <div class="es-diskon border rounded p-2 mt-3" style="background:#f8fafc">
+                        <div class="d-flex flex-wrap align-items-center" style="gap:.75rem">
+                            <b class="mr-1"><i class="fas fa-percent text-success"></i> Diskon</b>
+                            <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="es-disc-cus" value="Y"><label class="custom-control-label" for="es-disc-cus">Diskon customer <span class="es-info-cus text-muted small"></span></label></div>
+                            <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="es-disc-grp" value="Y"><label class="custom-control-label" for="es-disc-grp">Diskon group part <span class="es-info-grp text-muted small"></span></label></div>
+                            <button type="button" class="btn btn-sm btn-success" id="es-terapkan" title="Hitung ulang tarif jasa XENTRY & diskon"><i class="fas fa-sync-alt"></i> Terapkan / hitung ulang harga</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary ml-auto" id="es-paket" title="Tambah paket Free Service Program"><i class="fas fa-box-open"></i> Paket FSP</button>
                         </div>
+                        <div class="small text-muted mt-1">Tarif jasa = XENTRY <span class="es-ciw"></span> terbaru. Diskon customer &amp; group dihitung bertingkat; diskon yang diubah manual pada tabel tidak ditimpa.</div>
                     </div>
                     <input type="hidden" name="user" id="user"
                         value="<?php echo $this->session->userdata['full_name']; ?>" class="form-control">
@@ -444,7 +450,8 @@
             // Load data for the table's content from an Ajax source
             "ajax": {
                 "url": "<?php echo site_url('EstimasiPenawaranService/list_operation') ?>",
-                "type": "POST"
+                "type": "POST",
+                "data": function(d) { d.wo_no = $('#wo_no').val(); }
             },
             "columnDefs": [{
                 "targets": [0, 3], //first column / numbering column
@@ -460,6 +467,7 @@
         var operation = data[3];
         var stok_operation = '0';
         var harga = data[4];
+        var id_ot = data[5] || 0;
         var jenis = 'S';
         var jumlah = data[2];
         var wo_no = document.getElementById('wo_no').value;
@@ -472,6 +480,7 @@
                     "&satuan=" + hours +
                     "&stok=" + stok_operation +
                     "&harga_baru=" + harga +
+                    "&id_ot=" + id_ot +
                     "&jenis=" + jenis +
                     "&jumlah=" + jumlah
             })
@@ -551,4 +560,46 @@
 
         e.preventDefault();
     });
+</script>
+
+<div class="modal fade" id="es-modal-paket" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title"><i class="fas fa-box-open text-primary mr-1"></i> Paket Service / FSP</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+    <div class="modal-body"><div class="list-group es-paket-list"><div class="text-muted">memuat…</div></div>
+        <small class="text-muted d-block mt-2">Paket diatur di menu After Sales &gt; Paket Service (FSP).</small></div>
+</div></div></div>
+<script>
+(function () {
+    var SITE = '<?php echo rtrim(site_url(), '/'); ?>/';
+    function wo() { return $('#wo_no').val(); }
+    function pesan(ok, t) { if (window.Swal) Swal.fire({ position: 'center', icon: ok ? 'success' : 'error', title: t, showConfirmButton: false, timer: 1700 }); else alert(t); }
+    function muatInfo() {
+        $.post(SITE + 'EstimasiPenawaranService/infoDiskon', { wo_no: wo() }, function (o) {
+            if (!o || !o.status) return;
+            $('#es-disc-cus').prop('checked', o.disc_cus === 'Y').prop('disabled', !o.cus_ada && o.disc_cus !== 'Y');
+            $('.es-info-cus').text(o.cus_ada ? '(jasa ' + o.cus_jasa + ', part ' + o.cus_part + ' · ' + o.cus_periode + ')' : '(tidak ada diskon aktif)');
+            $('#es-disc-grp').prop('checked', o.disc_grp === 'Y');
+            $('.es-info-grp').text('(' + o.grp_aktif + ' group aktif)');
+            $('.es-ciw').text(o.ciw);
+        }, 'json');
+    }
+    $(document).off('click.es', '#es-terapkan').on('click.es', '#es-terapkan', function () {
+        var $b = $(this).prop('disabled', true);
+        $.post(SITE + 'EstimasiPenawaranService/terapkanDiskon', { wo_no: wo(), disc_cus: $('#es-disc-cus').is(':checked') ? 'Y' : 'N', disc_grp: $('#es-disc-grp').is(':checked') ? 'Y' : 'N' }, function (o) {
+            pesan(o.status, o.pesan); if (typeof tampilDetail === 'function') tampilDetail(); muatInfo();
+        }, 'json').always(function () { $b.prop('disabled', false); });
+    });
+    $(document).off('click.es', '#es-paket').on('click.es', '#es-paket', function () {
+        var $l = $('.es-paket-list').html('<div class="text-muted">memuat…</div>'); $('#es-modal-paket').modal('show');
+        $.post(SITE + 'EstimasiPenawaranService/paketList', {}, function (o) {
+            if (!o.data || !o.data.length) { $l.html('<div class="text-muted">Belum ada paket aktif.</div>'); return; }
+            $l.html(''); o.data.forEach(function (p) { $l.append($('<button type="button" class="list-group-item list-group-item-action es-pilih-paket">').attr('data-id', p.id).html('<b></b> <span class="badge badge-light border float-right"></span><div class="small text-muted"></div>').find('b').text(p.kode + ' · ' + p.nama).end().find('.badge').text(p.n + ' item').end().find('.small').text(p.keterangan || '').end()); });
+        }, 'json');
+    });
+    $(document).off('click.es', '.es-pilih-paket').on('click.es', '.es-pilih-paket', function () {
+        $.post(SITE + 'EstimasiPenawaranService/tambahPaket', { wo_no: wo(), id_paket: $(this).data('id') }, function (o) {
+            pesan(o.status, o.pesan); $('#es-modal-paket').modal('hide'); if (typeof tampilDetail === 'function') tampilDetail(); var s = document.getElementById('simpan'); if (s) s.hidden = false;
+        }, 'json');
+    });
+    muatInfo();
+})();
 </script>

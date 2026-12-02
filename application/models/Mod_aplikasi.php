@@ -94,7 +94,7 @@ class Mod_aplikasi extends CI_Model
     function updateAplikasi($id, $data)
     {
         $this->db->where('id', $id);
-		$this->db->update('aplikas1i', $data);
+		$this->db->update('aplikasi', $data);
     }
 
     function getImage($id)

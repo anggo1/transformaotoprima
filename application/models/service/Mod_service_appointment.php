@@ -204,16 +204,26 @@ class Mod_service_appointment extends CI_Model
         return $o;
     }
 
-    /** kendaraan yang pernah diservis untuk customer (untuk isi otomatis) */
-    function kendaraan($kodeCus)
+    /** kendaraan yang pernah diservis untuk customer (untuk isi otomatis): data kunjungan TERAKHIR per VIN */
+    function kendaraan($kodeCus, $kecuali = 0)
     {
-        return $this->db->select('vin, engine_no, no_pol, type, MAX(mileage) AS mileage, MAX(date_open_wo) AS terakhir', false)
-            ->where('customer', $kodeCus)->where("vin <> ''", null, false)->group_by(array('vin', 'engine_no', 'no_pol', 'type'))
-            ->order_by('terakhir', 'DESC')->limit(20)->get('tbl_after_sales')->result();
+        $this->load->library('diskon'); // memastikan kolom reg_date / last_mileage ada
+        $rows = $this->db->select('id, vin, engine_no, no_pol, type, mileage, date_open_wo AS terakhir, reg_date')
+            ->where('customer', $kodeCus)->where("vin <> ''", null, false)->where('id <>', (int) $kecuali)
+            ->order_by('date_open_wo', 'DESC')->order_by('id', 'DESC')->limit(500)->get('tbl_after_sales')->result();
+        $o = array();
+        foreach ($rows as $r) {
+            $k = strtoupper(trim($r->vin));
+            if ( ! isset($o[$k])) { $o[$k] = $r; continue; }
+            // reg. date cukup diisi sekali: ambil dari kunjungan mana pun
+            if ( ! $o[$k]->reg_date && $r->reg_date && substr($r->reg_date, 0, 4) !== '0000') $o[$k]->reg_date = $r->reg_date;
+        }
+        return array_values($o);
     }
 
     function insertAppointment($data)
     {
+        $this->load->library('diskon');
         $date_open_wo = self::tgl($data['date_open_wo']) ?: date('Y-m-d');
         $nama_customer = trim((string) $data['customer']);
         $kat = explode('|', $nama_customer);
@@ -234,6 +244,7 @@ class Mod_service_appointment extends CI_Model
             'last_service_date' => self::tgl($data['last_service_date'] ?? ''),
             'dead_line' => self::tgl($data['dead_line'] ?? ''), 'dead_time' => (string) ($data['dead_time'] ?? ''),
             'mileage' => (string) ($data['mileage'] ?? ''), 'no_pol' => strtoupper((string) ($data['licence_plate'] ?? '')),
+            'last_mileage' => (string) ($data['last_mileage'] ?? ''), 'reg_date' => self::tgl($data['reg_date'] ?? ''),
             'type' => (string) ($data['vehicle_type'] ?? ''), 'storing' => ($data['storing'] ?? 'N') === 'Y' ? 'Y' : 'N',
             'date_open_wo' => $date_open_wo, 'clockin' => (string) ($data['clockin'] ?? ''), 'status' => 'N',
             'remarks' => (string) ($data['remark'] ?? ''),
@@ -247,6 +258,7 @@ class Mod_service_appointment extends CI_Model
 
     function updateAppointment($data)
     {
+        $this->load->library('diskon');
         $id = (int) $data['id'];
         $lama = $this->get($id);
         if ( ! $lama || $lama->status !== 'N') return 0;
@@ -257,6 +269,7 @@ class Mod_service_appointment extends CI_Model
             'last_service_date' => self::tgl($data['last_service_date'] ?? ''),
             'dead_line' => self::tgl($data['dead_line'] ?? ''), 'dead_time' => (string) ($data['dead_time'] ?? ''),
             'mileage' => (string) ($data['mileage'] ?? ''), 'no_pol' => strtoupper((string) ($data['licence_plate'] ?? '')),
+            'last_mileage' => (string) ($data['last_mileage'] ?? ''), 'reg_date' => self::tgl($data['reg_date'] ?? ''),
             'type' => (string) ($data['vehicle_type'] ?? ''), 'storing' => ($data['storing'] ?? 'N') === 'Y' ? 'Y' : 'N',
             'date_open_wo' => self::tgl($data['date_open_wo'] ?? '') ?: $lama->date_open_wo, 'clockin' => (string) ($data['clockin'] ?? ''),
             'remarks' => (string) ($data['remark'] ?? ''),

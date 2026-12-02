@@ -75,13 +75,13 @@ class ReportService extends MY_Controller
     {
         $f = $this->filter();
         $rows = $this->Mod_lapservice->daftar($f);
-        $x = array(array('No', 'No. WO', 'Tgl masuk', 'Jam', 'Tgl selesai', 'Lama (hari)', 'Status', 'SA', 'Customer', 'No. polisi', 'Tipe', 'VIN', 'No. mesin', 'Km', 'Keluhan', 'Jenis (CIW/GW)', 'Free service', 'Mekanik', 'Jml operasi', 'Jam terjual', 'Nilai jasa', 'Nilai part (estimasi)', 'Total'));
+        $x = array(array('No', 'No. WO', 'Tgl masuk', 'Jam', 'Tgl selesai', 'Lama (hari)', 'Status', 'SA', 'Customer', 'No. polisi', 'Tipe', 'VIN', 'No. mesin', 'Km', 'Keluhan', 'Jenis (CIW/GW)', 'Free service', 'Mekanik', 'Jml operasi', 'Jam terjual', 'Nilai jasa (net)', 'Nilai part (net)', 'Total', 'Diskon diberikan'));
         $i = 0;
         foreach ($rows as $r) $x[] = array(++$i, $r->wo_no, (string) $r->date_open_wo, substr((string) $r->clockin, 0, 5), Mod_lapservice::tgl_ok($r->date_close_wo) ? $r->date_close_wo : '', $r->hari === null ? '' : $r->hari,
             Mod_lapservice::$STATUS[$r->status] ?? $r->status, $r->sa_name, $r->customer_name, $r->no_pol, $r->type, trim((string) $r->vin), $r->engine_no, $r->mileage, $r->customer_complain,
-            Mod_lapservice::$CIW[$r->status_service] ?? $r->status_service, $r->free_service === 'Y' ? 'Free' : 'Non free', $r->mekanik, $r->n_op, round($r->jam, 2), (float) $r->jasa, (float) $r->part, (float) ($r->jasa + $r->part));
+            Mod_lapservice::$CIW[$r->status_service] ?? $r->status_service, $r->free_service === 'Y' ? 'Free' : 'Non free', $r->mekanik, $r->n_op, round($r->jam, 2), (float) $r->jasa, (float) $r->part, (float) ($r->jasa + $r->part), (float) ($r->diskon ?? 0));
         $this->load->library('xlsx');
-        $bin = $this->xlsx->tulis($x, 'Services Report', array(5, 12, 11, 7, 11, 8, 11, 18, 30, 12, 16, 20, 16, 9, 40, 12, 10, 24, 9, 9, 14, 14, 14));
+        $bin = $this->xlsx->tulis($x, 'Services Report', array(5, 12, 11, 7, 11, 8, 11, 18, 30, 12, 16, 20, 16, 9, 40, 12, 10, 24, 9, 9, 14, 14, 14, 14));
         if ($bin === false) show_error($this->xlsx->error);
         $this->output->set_content_type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             ->set_header('Content-Disposition: attachment; filename="Services_Report_' . $f['dari'] . '_' . $f['sampai'] . '.xlsx"')->set_output($bin);
@@ -91,7 +91,7 @@ class ReportService extends MY_Controller
     public function cetak($jenis = 'wo', $wo = '')
     {
         $this->load->model('service/Mod_lapservice');
-        $jenis = in_array($jenis, array('wo', 'preorder', 'estimasi', 'partorder', 'partrequest', 'jobtime', 'workshop', 'ringkasan'), true) ? $jenis : 'wo';
+        $jenis = in_array($jenis, array('wo', 'preorder', 'estimasi', 'partorder', 'partrequest', 'jobtime', 'workshop', 'ringkasan', 'appointment'), true) ? $jenis : 'wo';
         $r = $this->Mod_lapservice->wo(rawurldecode((string) $wo));
         if ( ! $r) show_error('Nomor WO tidak ditemukan.', 404, 'Tidak ditemukan');
         $this->load->view('service/report_service/cetak_dokumen', array('jenis' => $jenis, 'r' => $r, 'apl' => $this->Mod_lapservice->kop(),
@@ -151,18 +151,14 @@ class ReportService extends MY_Controller
     public function cetakJobtime()
     {
         $id                 = $_POST['id'];
-        $data['dataJob'] = $this->Mod_report_service->cari_jobtime($id);
-        //$data['detailJob'] = $this->Mod_report_service->select_detail($id);
-
-        echo show_my_print('service/modals/modal_data_job_time', 'cetak-jobtime', $data, ' modal-xl');
+        // template standar (sama dengan Services Report > Job Time Card)
+        echo show_my_print('service/modals/modal_cetak_dokumen', 'cetak-jobtime', array('jenis' => 'jobtime', 'wo' => trim((string) $id), 'judul' => 'Job Time Card'), ' modal-xl');
     }
     public function cetakWorkshop()
     {
         $id                 = $_POST['id'];
-        $data['dataJob'] = $this->Mod_report_service->cari_wo_jobtime($id);
-        $data['detailJob'] = $this->Mod_report_service->detail_jobtime($id);
-
-        echo show_my_print('service/modals/modal_data_wo_report', 'cetak-workshop', $data, ' modal-xl');
+        // template standar Mercedes-Benz (sama dengan Services Report > WOR)
+        echo show_my_print('service/modals/modal_cetak_dokumen', 'cetak-workshop', array('jenis' => 'workshop', 'wo' => trim((string) $id), 'judul' => 'Workshop Report'), ' modal-xl');
     }
     public function deletePo()
     {

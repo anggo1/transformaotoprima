@@ -290,30 +290,38 @@ class Mod_settingwh extends CI_Model
 
 		return $data->result();
 	}
+	/* Customer gudang = customer After Sales (tbl_customer); tbl_wh_customer hanya VIEW untuk kompatibilitas */
+	private function kode_customer_baru()
+	{
+		$r = $this->db->query("SELECT IFNULL(MAX(CAST(SUBSTRING(kode_cus, 4) AS UNSIGNED)), 0) + 1 AS n FROM tbl_customer WHERE kode_cus LIKE 'CS-%'")->row();
+		return 'CS-' . str_pad((string) $r->n, 4, '0', STR_PAD_LEFT);
+	}
+	private function data_customer($data)
+	{
+		return array('nama_cus' => mb_substr((string) $data['nama_customer'], 0, 50), 'alamat' => (string) $data['alamat'], 'kota' => mb_substr((string) $data['kota'], 0, 50),
+			'no_tlp' => mb_substr((string) $data['no_tlp'], 0, 15), 'tlp_person' => mb_substr((string) $data['tlp_person'], 0, 15));
+	}
 	public function insertCustomer($data)
 	{
-	$sql = "INSERT INTO tbl_wh_customer SET kode_cus='" . $this->db->escape_str((string) $data['kode_customer']) . "',nama_cus='" . $this->db->escape_str((string) $data['nama_customer']) . "',alamat='" . $this->db->escape_str((string) $data['alamat']) . "',kota='" . $this->db->escape_str((string) $data['kota']) . "',
-	no_tlp='" . $this->db->escape_str((string) $data['no_tlp']) . "',tlp_person='" . $this->db->escape_str((string) $data['tlp_person']) . "'";
-		$this->db->query($sql);
-
+		$kode = trim((string) ($data['kode_customer'] ?? ''));
+		if ($kode === '' || $this->db->get_where('tbl_customer', array('kode_cus' => $kode))->num_rows()) $kode = $this->kode_customer_baru();
+		$this->db->insert('tbl_customer', $this->data_customer($data) + array('kode_cus' => $kode, 'kode_nama' => '', 'detail' => '', 'no_fax' => '',
+			'kode_akun' => '', 'nama_akun' => '', 'status_akun' => '', 'lawan_kode_akun' => '', 'lawan_nama_akun' => ''));
 		return $this->db->affected_rows();
 	}
 	public function updateCustomer($data)
 	{
-		$sql = "UPDATE tbl_wh_customer SET kode_cus='" . $this->db->escape_str((string) $data['kode_customer']) . "',nama_cus='" . $this->db->escape_str((string) $data['nama_customer']) . "',alamat='" . $this->db->escape_str((string) $data['alamat']) . "',kota='" . $this->db->escape_str((string) $data['kota']) . "',
-		no_tlp='" . $this->db->escape_str((string) $data['no_tlp']) . "',tlp_person='" . $this->db->escape_str((string) $data['tlp_person']) . "'
-        WHERE kode_cus='" . $this->db->escape_str((string) $data['kode_customer']) . "'";
-
-		$this->db->query($sql);
-
-		return $this->db->affected_rows();
+		$this->db->where('kode_cus', (string) $data['kode_customer'])->update('tbl_customer', $this->data_customer($data));
+		return max(1, $this->db->affected_rows());
 	}
 	function deleteCus($id)
 	{
-		$sql = "DELETE FROM tbl_wh_customer WHERE id_customer='".$this->db->escape_str((string) $id)."'";
-
-		$this->db->query($sql);
-
+		$c = $this->db->get_where('tbl_customer', array('id_cus' => (int) $id))->row();
+		if ( ! $c) return 0;
+		// customer yang sudah dipakai transaksi tidak dihapus
+		foreach (array(array('tbl_after_sales', 'customer'), array('tbl_wh_estimasi_penawaran', 'id_customer'), array('tbl_wh_part_keluar_po', 'kode_cus'), array('tbl_wh_po_masuk', 'customer')) as $t)
+			if ($this->db->table_exists($t[0]) && $this->db->where($t[1], $c->kode_cus)->count_all_results($t[0])) return 0;
+		$this->db->delete('tbl_customer', array('id_cus' => (int) $id));
 		return $this->db->affected_rows();
 	}
 

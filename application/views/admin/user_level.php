@@ -1,356 +1,176 @@
-    <!-- Main content -->
-    <section class="content">
-        <div class="container-fluid">
-            <div class="row">
-                <div class="col-12">
-                    <div class="card">
-                        <div class="card-header bg-light">
-                            <h3 class="card-title"><i class="fa fa-list text-blue"></i> Data User Level</h3>
-                            <div class="text-right">
+<?php defined('BASEPATH') OR exit('No direct script access allowed');
+/* Level & Hak Akses: daftar level (kiri) + matriks hak per submenu (kanan) */
+$bolehTambah = $akses->add_level === 'Y'; $bolehUbah = $akses->edit_level === 'Y'; $bolehHapus = $akses->delete_level === 'Y';
+?>
+<style>
+.ul-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.ul-list { background: #fff; border-radius: .7rem; box-shadow: 0 1px 3px rgba(15,23,42,.08); overflow: hidden; position: sticky; top: .75rem; }
+.ul-list__head { padding: .75rem .85rem; border-bottom: 1px solid #f1f5f9; display: flex; gap: .4rem; align-items: center; }
+.ul-list__body { max-height: calc(100vh - 190px); overflow: auto; }
+.ul-item { display: flex; gap: .6rem; padding: .6rem .85rem; border-bottom: 1px solid #f8fafc; cursor: pointer; align-items: center; transition: background .12s; }
+.ul-item:hover { background: #f8fafc; }
+.ul-item.aktif { background: #eff6ff; box-shadow: inset 3px 0 0 #2563eb; }
+.ul-ava { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; flex: none; font-size: 14px; }
+.ul-item b { display: block; font-size: 13.5px; color: #0f172a; line-height: 1.2; }
+.ul-item small { color: #64748b; font-size: 11.5px; }
+.ul-chip { display: inline-block; font-size: 11px; padding: .05rem .45rem; border-radius: 99px; background: #f1f5f9; color: #475569; margin-right: .25rem; white-space: nowrap; }
+.ul-chip.w { background: #ecfeff; color: #0e7490; }
+.ul-chip.s { background: #fef3c7; color: #92400e; }
+.ul-panel { background: #fff; border-radius: .7rem; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+.ul-panel__head { padding: .9rem 1rem; border-bottom: 1px solid #f1f5f9; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.ul-panel__head h4 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.ul-tool { padding: .6rem 1rem; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; border-bottom: 1px solid #f1f5f9; }
+.ul-tool .form-control { max-width: 240px; }
+.ul-foot { padding: .7rem 1rem; display: flex; gap: .5rem; align-items: center; justify-content: flex-end; border-top: 1px solid #f1f5f9; position: sticky; bottom: 0; background: #fff; border-radius: 0 0 .7rem .7rem; z-index: 4; }
+.ul-dirty { color: #b45309; font-size: 12.5px; display: none; margin-right: auto; }
+.ul-users { font-size: 12px; color: #475569; }
+.ul-users a { color: #2563eb; }
+.ul-kosong { padding: 3rem 1rem; text-align: center; color: #94a3b8; }
+@media (max-width: 991px) { .ul-grid { grid-template-columns: 1fr; } .ul-list { position: static; } .ul-list__body { max-height: 260px; } }
+</style>
 
-                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="add_level()"
-                                    title="Add Data"><i class="fas fa-plus"></i> Add</button>
-
-                            </div>
-                        </div>
-                        <!-- /.card-header -->
-                        <div class="card-body">
-                            <table id="tabellevel" class="table table-bordered table-striped table-hover">
-                                <thead>
-                                    <tr class="bg-info">
-                                        <th>Level</th>
-                                        <th>Akses</th>
-                                        <th>Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                </tbody>
-                            </table>
-                        </div>
-                        <!-- /.card-body -->
-                    </div>
-                    <!-- /.card -->
-                </div>
-                <!-- /.col -->
-            </div>
-            <!-- /.row -->
+<section class="content"><div class="container-fluid">
+<div class="ul-grid">
+    <div class="ul-list">
+        <div class="ul-list__head">
+            <input type="search" class="form-control form-control-sm" id="ul-cari-level" placeholder="Cari level...">
+            <?php if ($bolehTambah) { ?><button class="btn btn-sm btn-primary text-nowrap" id="ul-baru" title="Level baru"><i class="fas fa-plus"></i> Level</button><?php } ?>
         </div>
-        <!-- /.container-fluid -->
-    </section>
-
-
-
-    <div class="modal fade" id="modal-default">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h4 class="modal-title ">View Level</h4>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close" id="batal">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body text-center" id="md_def">
-                </div>
-            </div>
-            <!-- /.modal-content -->
-        </div>
-        <!-- /.modal-dialog -->
+        <div class="ul-list__body" id="ul-daftar"><div class="ul-kosong"><i class="fas fa-spinner fa-spin"></i></div></div>
     </div>
-    <!-- /.modal -->
 
+    <div class="ul-panel" id="ul-panel">
+        <div class="ul-kosong"><i class="fas fa-user-shield fa-2x mb-2 d-block"></i>Pilih level di sebelah kiri untuk mengatur hak aksesnya.</div>
+    </div>
+</div>
+</div></section>
 
+<!-- form level -->
+<div class="modal fade" id="ul-modal" tabindex="-1">
+    <div class="modal-dialog"><form class="modal-content" id="ul-form" autocomplete="off">
+        <div class="modal-header"><h5 class="modal-title">Level</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id_level">
+            <div class="form-group"><label>Nama level <span class="text-danger">*</span></label><input name="nama_level" class="form-control" maxlength="50" required></div>
+            <div class="form-group"><label>Keterangan</label><input name="keterangan" class="form-control" maxlength="150" placeholder="mis. Admin gudang cabang"></div>
+            <div class="form-group mb-2"><label class="d-block">Wilayah yang boleh dikelola</label>
+                <div class="custom-control custom-switch mb-1"><input type="checkbox" class="custom-control-input" id="ul-w-semua" name="wilayah_semua" value="Y"><label class="custom-control-label" for="ul-w-semua"><b>Semua wilayah</b> (boleh memilih "Semua" saat tambah / ubah / hapus / impor data)</label></div>
+                <div id="ul-w-list" class="pl-1">
+                    <?php foreach ($wilayah as $w) { ?>
+                    <div class="custom-control custom-checkbox custom-control-inline"><input type="checkbox" class="custom-control-input" id="ul-w-<?php echo md5($w); ?>" name="wilayah[]" value="<?php echo html_escape($w); ?>"><label class="custom-control-label" for="ul-w-<?php echo md5($w); ?>"><?php echo html_escape($w); ?></label></div>
+                    <?php } ?>
+                </div>
+            </div>
+            <div class="form-group mb-0 ul-salin"><label>Salin hak akses dari</label><select name="salin_dari" class="form-control"><option value="">— mulai kosong —</option></select></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-dismiss="modal">Batal</button><button class="btn btn-primary"><i class="fas fa-save mr-1"></i> Simpan</button></div>
+    </form></div>
+</div>
 
-    <script type="text/javascript">
-var save_method; //for save method string
-var table;
+<script src="<?php echo base_url('assets/js/top-akses.js'); ?>"></script>
+<script>
+$(function () {
+    var URL = '<?php echo site_url('Userlevel'); ?>/', LEVEL = [], aktif = null, kotor = false;
+    var BOLEH = { tambah: <?php echo $bolehTambah ? 'true' : 'false'; ?>, ubah: <?php echo $bolehUbah ? 'true' : 'false'; ?>, hapus: <?php echo $bolehHapus ? 'true' : 'false'; ?> };
+    var WARNA = ['#2563eb', '#0891b2', '#7c3aed', '#db2777', '#ea580c', '#16a34a', '#475569', '#ca8a04'];
+    function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+    function pesan(ok, t) { if (window.Swal) Swal.fire({ icon: ok ? 'success' : 'error', title: t, showConfirmButton: !ok, timer: ok ? 1600 : undefined }); else alert(t); }
+    function post(u, d) { return $.post(URL + u, d, null, 'json').fail(function (x) { pesan(false, (x.responseJSON && x.responseJSON.pesan) || 'Gagal memproses permintaan.'); }); }
+    function wil(w) { return w ? w.split(',').map(function (x) { return '<span class="ul-chip w">' + esc(x) + '</span>'; }).join('') : '<span class="ul-chip w">Semua wilayah</span>'; }
 
-$(document).ready(function() {
-
-    table = $("#tabellevel").DataTable({
-        "responsive": true,
-        "autoWidth": false,
-        "language": {
-            "sEmptyTable": "Data menu Belum Ada"
-        },
-        "processing": true, //Feature control the processing indicator.
-        "serverSide": true,
-        "stateSave": true, //Feature control DataTables' server-side processing mode.
-        "order": [], //Initial no order.
-
-        // Load data for the table's content from an Ajax source
-        "ajax": {
-            "url": "<?php echo site_url('userlevel/ajax_list')?>",
-            "type": "POST"
-        },
-        //Set column definition initialisation properties.
-        "columnDefs": [{
-            "targets": [-1], //last column
-            "render": function(data, type, row) {
-                if (row[1] == 1 ) { //|| row[2] > 2
-                    return "<a class=\"btn btn-xs btn-outline-info\" href=\"javascript:void(0)\" title=\"View\" onclick=\"vlevel(" +
-                        row[1] +
-                        ")\"><i class=\"fas fa-eye\"></i></a>";
-                } else {
-                    return "<a class=\"btn btn-xs btn-outline-info\" href=\"javascript:void(0)\" title=\"View\" onclick=\"vlevel(" +
-                        row[1] +
-                        ")\"><i class=\"fas fa-eye\"></i></a> <a class=\"btn btn-xs btn-outline-primary\" href=\"javascript:void(0)\" title=\"Edit\" onclick=\"edit_level(" +
-                        row[1] +
-                        ")\"><i class=\"fas fa-edit\"></i></a><a class=\"btn btn-xs btn-outline-danger\" href=\"javascript:void(0)\" title=\"Delete\" onclick=\"dellevel(" +
-                        row[1] + ")\"><i class=\"fas fa-trash\"></i></a>";
-                }
-            },
-            "orderable": false, //set not orderable
-        }, {
-            "targets": [1],
-            "render": function(data, type, row) {
-                return "<a class=\"btn btn-xs btn-info\" href=\"javascript:void(0)\" title=\"Akses Menu\" onclick=\"aksesmenu(" +
-                    row[1] +
-                    ")\">Akses Menu</a> <a class=\"btn btn-xs btn-success\" href=\"javascript:void(0)\" title=\"Akses Submenu\" onclick=\"aksessubmenu(" +
-                    row[1] + ")\">Akses Submenu</a>";
-            }
-
-        }, ],
-    });
-    $("input").change(function() {
-        $(this).parent().parent().removeClass('has-error');
-        $(this).next().empty();
-        $(this).removeClass('is-invalid');
-    });
-    $("textarea").change(function() {
-        $(this).parent().parent().removeClass('has-error');
-        $(this).next().empty();
-        $(this).removeClass('is-invalid');
-    });
-    $("select").change(function() {
-        $(this).parent().parent().removeClass('has-error');
-        $(this).next().empty();
-        $(this).removeClass('is-invalid');
-    });
-});
-
-
-function reload_table() {
-    table.ajax.reload(null, false); //reload datatable ajax 
-}
-
-
-const Toast = Swal.mixin({
-    toast: true,
-    position: 'top-end',
-    showConfirmButton: false,
-    timer: 3000
-});
-
-function aksesmenu(id) {
-    $('.modal-title').text('Hak Akses Menu');
-    $("#modal-default").modal({
-        backdrop: 'dynamic',
-        keyboard: false
-    });
-    $(".modal-dialog").addClass('modal-md');
-    $.ajax({
-        url: '<?php echo base_url('userlevel/view_akses_menu'); ?>',
-        type: 'post',
-        data: 'id=' + id,
-        success: function(respon) {
-            $("#md_def").html(respon);
-        }
-    })
-}
-
-function aksessubmenu(id) {
-    $('.modal-title').text('Hak Akses Submenu');
-    $("#modal-default").modal({
-        backdrop: 'dynamic',
-        keyboard: false
-    });
-    $(".modal-dialog").addClass('modal-xl');
-    $.ajax({
-        url: '<?php echo base_url('userlevel/view_akses_submenu'); ?>',
-        type: 'post',
-        data: 'id=' + id,
-        success: function(respon) {
-            $("#md_def").html(respon);
-        }
-    })
-}
-//view
-function vlevel(id) {
-    $('.modal-title').text('View Level');
-    $("#modal-default").modal('show');
-    $.ajax({
-        url: '<?php echo base_url('userlevel/view'); ?>',
-        type: 'post',
-        data: 'table=tbl_userlevel&id=' + id,
-        success: function(respon) {
-            $("#md_def").html(respon);
-        }
-    })
-}
-
-//delete
-function dellevel(id) {
-    Swal.fire({
-        title: 'Are you sure?',
-        text: "You won't be able to revert this!",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Yes, delete it!'
-    }).then((result) => {
-        if (result.value) {
-            $.ajax({
-                url: "<?php echo site_url('userlevel/delete');?>",
-                type: "POST",
-                data: "id=" + id,
-                cache: false,
-                dataType: 'json',
-                success: function(respone) {
-                    if (respone.status == true) {
-                        reload_table();
-                        Swal.fire(
-                            'Deleted!',
-                            'Your file has been deleted.',
-                            'success'
-                        );
-                    } else {
-                        Toast.fire({
-                            icon: 'error',
-                            title: 'Delete Error!!.'
-                        });
-                    }
-                }
-            });
-        } else if (result.dismiss === Swal.DismissReason.cancel) {
-            Swal(
-                'Cancelled',
-                'Your imaginary file is safe :)',
-                'error'
-            )
-        }
-
-
-    })
-}
-
-
-
-function add_level() {
-    save_method = 'add';
-    $('#form')[0].reset(); // reset form on modals
-    $('.form-group').removeClass('has-error'); // clear error class
-    $('.help-block').empty(); // clear error string
-    $('#modal_form').modal('show'); // show bootstrap modal
-    $('.modal-title').text('Add User Level'); // Set Title to Bootstrap modal title
-}
-
-function edit_level(id) {
-    save_method = 'update';
-    $('#form')[0].reset(); // reset form on modals
-    $('.form-group').removeClass('has-error'); // clear error class
-    $('.help-block').empty(); // clear error string
-
-    //Ajax Load data from ajax
-    $.ajax({
-        url: "<?php echo site_url('userlevel/edit')?>/" + id,
-        type: "GET",
-        dataType: "JSON",
-        success: function(data) {
-
-            $('[name="id_level"]').val(data.id_level);
-            $('[name="nama_level"]').val(data.nama_level);
-            $('#modal_form').modal('show'); // show bootstrap modal when complete loaded
-            $('.modal-title').text('Edit User Level'); // Set title to Bootstrap modal title
-
-        },
-        error: function(jqXHR, textStatus, errorThrown) {
-            alert('Error get data from ajax');
-        }
-    });
-}
-
-function save() {
-    $('#btnSave').text('saving...'); //change button text
-    $('#btnSave').attr('disabled', true); //set button disable 
-    var url;
-
-    if (save_method == 'add') {
-        url = "<?php echo site_url('userlevel/insert')?>";
-    } else {
-        url = "<?php echo site_url('userlevel/update')?>";
+    function muat(pilih) {
+        $.getJSON(URL + 'daftar', function (r) {
+            LEVEL = r.data;
+            var h = LEVEL.map(function (l, i) {
+                return '<div class="ul-item" data-id="' + l.id + '" data-cari="' + esc((l.nama + ' ' + l.ket).toLowerCase()) + '">' +
+                    '<span class="ul-ava" style="background:' + WARNA[l.id % WARNA.length] + '">' + esc((l.nama || '?').substr(0, 2).toUpperCase()) + '</span>' +
+                    '<div class="flex-fill" style="min-width:0"><b class="text-truncate">' + esc(l.nama) + '</b>' +
+                    '<small>' + (l.id === 1 ? '<span class="ul-chip s">akses penuh</span>' : l.menu + '/' + r.total_submenu + ' submenu') + ' · ' + l.user + ' user</small>' +
+                    '<div>' + wil(l.wilayah) + '</div></div></div>';
+            }).join('');
+            $('#ul-daftar').html(h || '<div class="ul-kosong">Belum ada level.</div>');
+            $('#ul-cari-level').trigger('input');
+            var id = pilih || aktif || (LEVEL[0] && LEVEL[0].id);
+            if (id) buka(id);
+        });
     }
 
-    // ajax adding data to database
-    $.ajax({
-        url: url,
-        type: "POST",
-        data: $('#form').serialize(),
-        dataType: "JSON",
-        success: function(data) {
+    function buka(id) {
+        if (kotor && aktif !== id && !confirm('Perubahan hak akses belum disimpan. Tinggalkan?')) return;
+        aktif = id; kotor = false;
+        $('.ul-item').removeClass('aktif').filter('[data-id="' + id + '"]').addClass('aktif');
+        $('#ul-panel').html('<div class="ul-kosong"><i class="fas fa-spinner fa-spin"></i></div>');
+        $.getJSON(URL + 'matriks/' + id, function (r) {
+            var l = r.level, sa = +l.id_level === 1, kunci = sa || !BOLEH.ubah;
+            var users = r.users.map(function (u) { return '<a href="<?php echo site_url('user'); ?>?cari=' + encodeURIComponent(u.username) + '"' + (u.is_active === 'N' ? ' class="text-muted"' : '') + '>' + esc(u.full_name || u.username) + '</a>'; });
+            var salin = LEVEL.filter(function (x) { return x.id !== +l.id_level; }).map(function (x) { return '<a class="dropdown-item ul-salin-dari" href="#" data-id="' + x.id + '">' + esc(x.nama) + '</a>'; }).join('');
+            $('#ul-panel').html(
+                '<div class="ul-panel__head"><div class="flex-fill"><h4>' + esc(l.nama_level) + (sa ? ' <span class="ul-chip s">Super Admin · akses penuh</span>' : '') + '</h4>' +
+                '<div class="text-muted small">' + esc(l.keterangan || '') + '</div><div class="mt-1">' + wil(l.wilayah) + '</div></div>' +
+                '<div class="d-flex" style="gap:.35rem">' +
+                (BOLEH.ubah ? '<button class="btn btn-sm btn-outline-primary ul-ubah"><i class="fas fa-pen mr-1"></i>Ubah level</button>' : '') +
+                (BOLEH.ubah && !sa ? '<div class="dropdown"><button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-toggle="dropdown"><i class="fas fa-copy mr-1"></i>Salin dari</button><div class="dropdown-menu dropdown-menu-right">' + salin + '</div></div>' : '') +
+                (BOLEH.hapus && !sa ? '<button class="btn btn-sm btn-outline-danger ul-hapus" title="Hapus level"><i class="fas fa-trash"></i></button>' : '') +
+                '</div></div>' +
+                '<div class="ul-tool"><input type="search" class="form-control form-control-sm" id="ul-cari" placeholder="Cari menu / submenu...">' +
+                (kunci ? '' : '<div class="btn-group btn-group-sm ml-1"><button class="btn btn-light border ul-preset" data-p="penuh"><i class="fas fa-check-double mr-1 text-success"></i>Semua hak</button>' +
+                '<button class="btn btn-light border ul-preset" data-p="lihat"><i class="fas fa-eye mr-1 text-primary"></i>Hanya lihat</button>' +
+                '<button class="btn btn-light border ul-preset" data-p="kosong"><i class="fas fa-ban mr-1 text-danger"></i>Kosongkan</button></div>') +
+                '<button class="btn btn-sm btn-light border ml-auto ul-lipat" title="Lipat / buka semua menu"><i class="fas fa-compress-alt"></i></button></div>' +
+                '<div class="p-2"><div id="ul-matriks"></div></div>' +
+                '<div class="ul-foot"><span class="ul-dirty"><i class="fas fa-circle mr-1" style="font-size:8px"></i>Ada perubahan yang belum disimpan</span>' +
+                '<span class="ul-users mr-auto">' + (users.length ? '<i class="fas fa-users mr-1"></i>' + users.join(', ') : 'Belum ada user di level ini') + '</span>' +
+                (kunci ? '' : '<button class="btn btn-light ul-batal">Batalkan</button><button class="btn btn-primary ul-simpan"><i class="fas fa-save mr-1"></i>Simpan hak akses</button>') + '</div>');
+            if (sa) r.menu.forEach(function (m) { m.view = 'Y'; m.subs.forEach(function (s) { for (var k in s.level) s.level[k] = 'Y'; }); });
+            TOPAkses.render('#ul-matriks', r.menu, { mode: 'level', kunci: kunci });
+            $('#ul-matriks').on('ak:ubah', function () { kotor = true; $('.ul-dirty').show(); $('.ul-users').hide(); });
+        });
+    }
 
-            if (data.status) //if success close modal and reload ajax table
-            {
-                $('#modal_form').modal('hide');
-                reload_table();
-                Toast.fire({
-                    icon: 'success',
-                    title: 'Success!!.'
-                });
-            } else {
-                for (var i = 0; i < data.inputerror.length; i++) {
-                    $('[name="' + data.inputerror[i] + '"]').addClass('is-invalid');
-                    $('[name="' + data.inputerror[i] + '"]').closest('.kosong').append('<span></span>');
-                    $('[name="' + data.inputerror[i] + '"]').next().text(data.error_string[i]).addClass(
-                        'invalid-feedback');
-                }
-            }
-            $('#btnSave').text('save'); //change button text
-            $('#btnSave').attr('disabled', false); //set button enable 
+    $('#ul-daftar').on('click', '.ul-item', function () { buka(+$(this).data('id')); });
+    $('#ul-cari-level').on('input', function () { var q = this.value.toLowerCase(); $('.ul-item').each(function () { $(this).toggle(String($(this).data('cari')).indexOf(q) >= 0); }); });
+    $('#ul-panel')
+        .on('input', '#ul-cari', function () { TOPAkses.cari('#ul-matriks', this.value); })
+        .on('click', '.ul-preset', function () { TOPAkses.preset('#ul-matriks', $(this).data('p')); })
+        .on('click', '.ul-lipat', function () { var t = !$('#ul-matriks tr.ak-menu.tutup').length; $('#ul-matriks tr.ak-menu').toggleClass('tutup', t); $('#ul-matriks tr.ak-sub').toggle(!t); })
+        .on('click', '.ul-batal', function () { kotor = false; buka(aktif); })
+        .on('click', '.ul-simpan', function () {
+            var d = TOPAkses.ambil('#ul-matriks'), $b = $(this).prop('disabled', true);
+            post('simpan_hak', { id_level: aktif, hak: JSON.stringify(d.hak), menu: JSON.stringify(d.menu) }).done(function (r) {
+                pesan(r.status, r.pesan); if (r.status) { kotor = false; muat(aktif); }
+            }).always(function () { $b.prop('disabled', false); });
+        })
+        .on('click', '.ul-salin-dari', function (e) {
+            e.preventDefault(); var id = $(this).data('id'), n = $(this).text();
+            if (!confirm('Timpa seluruh hak akses level ini dengan hak akses level "' + n + '"?')) return;
+            post('salin', { id_level: aktif, dari: id }).done(function (r) { pesan(r.status, r.pesan); kotor = false; muat(aktif); });
+        })
+        .on('click', '.ul-ubah', function () { form(LEVEL.filter(function (x) { return x.id === aktif; })[0]); })
+        .on('click', '.ul-hapus', function () {
+            var l = LEVEL.filter(function (x) { return x.id === aktif; })[0];
+            if (!confirm('Hapus level "' + l.nama + '"?')) return;
+            post('hapus', { id_level: aktif }).done(function (r) { pesan(r.status, r.pesan); if (r.status) { aktif = null; muat(); } });
+        });
 
-
-        },
-        error: function(jqXHR, textStatus, errorThrown) {
-            alert('Error adding / update data');
-            $('#btnSave').text('save'); //change button text
-            $('#btnSave').attr('disabled', false); //set button enable 
-
-        }
+    function form(l) {
+        var f = $('#ul-form')[0]; f.reset();
+        f.id_level.value = l ? l.id : ''; f.nama_level.value = l ? l.nama : ''; f.keterangan.value = l ? l.ket : '';
+        var w = l && l.wilayah ? l.wilayah.split(',') : [];
+        $('#ul-w-semua').prop('checked', !w.length);
+        $('#ul-w-list input').each(function () { this.checked = w.indexOf(this.value) >= 0; });
+        $('#ul-w-list').toggle(!!w.length);
+        $('.ul-salin').toggle(!l);
+        $(f.salin_dari).html('<option value="">— mulai kosong —</option>' + LEVEL.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nama) + '</option>'; }).join(''));
+        $('#ul-modal .modal-title').text(l ? 'Ubah level' : 'Level baru');
+        $('#ul-modal').modal('show');
+    }
+    $('#ul-baru').on('click', function () { form(null); });
+    $('#ul-w-semua').on('change', function () { $('#ul-w-list').toggle(!this.checked); });
+    $('#ul-form').on('submit', function (e) {
+        e.preventDefault();
+        post('simpan', $(this).serialize()).done(function (r) { pesan(r.status, r.pesan); if (r.status) { $('#ul-modal').modal('hide'); kotor = false; muat(r.id); } });
     });
-}
-    </script>
-
-
-    <!-- Bootstrap modal -->
-    <div class="modal fade" id="modal_form" role="dialog">
-        <div class="modal-dialog">
-            <div class="modal-content">
-
-                <div class="modal-header">
-                    <h3 class="modal-title">User Level</h3>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-
-                </div>
-                <div class="modal-body form">
-                    <form action="#" id="form" class="form-horizontal">
-                        <input type="hidden" value="" name="id_level" />
-                        <div class="card-body">
-                            <div class="form-group row ">
-                                <label for="nama_level" class="col-sm-3 col-form-label">Nama Menu</label>
-                                <div class="col-sm-9 kosong">
-                                    <input type="text" class="form-control" name="nama_level" placeholder="Nama Level">
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" id="btnSave" onclick="save()" class="btn btn-primary">Save</button>
-                    <button type="button" class="btn btn-danger" data-dismiss="modal">Cancel</button>
-                </div>
-            </div><!-- /.modal-content -->
-        </div><!-- /.modal-dialog -->
-    </div><!-- /.modal -->
-    <!-- End Bootstrap modal -->
+    $(window).on('beforeunload', function () { if (kotor) return 'Perubahan belum disimpan'; });
+    muat();
+});
+</script>

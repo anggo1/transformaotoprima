@@ -28,7 +28,11 @@ class Mod_lapservice extends CI_Model
             foreach ($this->db->select('wo_no, SUM(total_harga) AS n, SUM(jumlah) AS j, COUNT(*) AS c', false)->where_in('wo_no', $c)->group_by('wo_no')->get('tbl_after_sales_detail_wo')->result() as $x) { $jasa[$x->wo_no] = (float) $x->n; $jam[$x->wo_no] = (float) $x->j; $op[$x->wo_no] = (int) $x->c; }
         $part = array();
         if ($this->t('tbl_af_detail_estimasi_penawaran')) foreach (array_chunk($wo, 500) as $c)
-            foreach ($this->db->select('wo_no, SUM(total_harga) AS n', false)->where_in('wo_no', $c)->group_by('wo_no')->get('tbl_af_detail_estimasi_penawaran')->result() as $x) $part[$x->wo_no] = (float) $x->n;
+            // hanya baris part (validasi_jenis P); baris jasa (S) sudah dihitung dari detail WO
+            foreach ($this->db->select('wo_no, SUM(total_harga) AS n', false)->where_in('wo_no', $c)->where('validasi_jenis <>', 'S')->group_by('wo_no')->get('tbl_af_detail_estimasi_penawaran')->result() as $x) $part[$x->wo_no] = (float) $x->n;
+        $disk = array();
+        if ($this->t('tbl_af_detail_estimasi_penawaran') && $this->db->field_exists('total_diskon', 'tbl_af_detail_estimasi_penawaran')) foreach (array_chunk($wo, 500) as $c)
+            foreach ($this->db->select('wo_no, SUM(total_diskon) AS n', false)->where_in('wo_no', $c)->group_by('wo_no')->get('tbl_af_detail_estimasi_penawaran')->result() as $x) $disk[$x->wo_no] = (float) $x->n;
         $mek = array();
         if ($this->t('tbl_after_sales_labor')) foreach (array_chunk($wo, 500) as $c)
             foreach ($this->db->select('wo_no, nama')->where_in('wo_no', $c)->get('tbl_after_sales_labor')->result() as $x) $mek[$x->wo_no][trim((string) $x->nama)] = true;
@@ -38,7 +42,7 @@ class Mod_lapservice extends CI_Model
         if ($this->t('tbl_after_sales_work_order')) foreach (array_chunk($wo, 500) as $c) foreach ($this->db->select('wo_no')->where_in('wo_no', $c)->get('tbl_after_sales_work_order')->result() as $x) $wor[$x->wo_no] = true;
         foreach ($rows as $r) {
             $k = $r->wo_no;
-            $r->jasa = $jasa[$k] ?? 0; $r->jam = $jam[$k] ?? 0; $r->n_op = $op[$k] ?? 0; $r->part = $part[$k] ?? 0;
+            $r->jasa = $jasa[$k] ?? 0; $r->jam = $jam[$k] ?? 0; $r->n_op = $op[$k] ?? 0; $r->part = $part[$k] ?? 0; $r->diskon = $disk[$k] ?? 0;
             $r->mekanik = isset($mek[$k]) ? implode(', ', array_filter(array_keys($mek[$k]))) : '';
             $r->ada_est = isset($est[$k]); $r->ada_pre = isset($pre[$k]); $r->ada_wo = isset($wor[$k]) || isset($op[$k]);
             $r->hari = self::tgl_ok($r->date_open_wo) && self::tgl_ok($r->date_close_wo) ? max(0, (int) round((strtotime($r->date_close_wo) - strtotime($r->date_open_wo)) / 86400)) : null;

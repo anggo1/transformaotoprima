@@ -1,0 +1,31 @@
+TOP ERP - Update v10: Dashboard Marketing (tampilan gaya Sinar Express) + target penjualan per sales
+=====================================================================================================
+Pemasangan di server:
+1. Backup database & aplikasi. Update v9 (Penjualan Unit) sudah terpasang.
+2. Upload file di bawah (timpa).
+3. Jalankan database/migrasi_v10_dashboard_marketing.sql (aman diulang). Tabel & menu juga dibuat
+   otomatis saat menu Dashboard Marketing pertama kali dibuka.
+4. Login ulang agar menu "Dashboard Marketing" tampil paling atas di Marketing Sales.
+   Hak akses disalin dari List SPK; atur di Management User > Level & Hak Akses.
+   Hak "Ubah" pada Dashboard Marketing = boleh mengatur target.
+
+Isi Dashboard Marketing:
+- Sapaan + periode / cabang / sales + tombol Muat ulang, Atur target, Laporan bulanan, Penjualan baru
+- Aksi cepat (hanya menu yang boleh dibuka user)
+- KPI: unit terjual, penjualan netto, uang diterima (dibanding periode sama bulan lalu), sisa piutang,
+  capaian target
+- Grafik penjualan harian / 12 bulan (unit, netto, uang diterima) dan donat status pembayaran
+- Penjualan terbaru, peringkat (sales + target / tipe unit / cara bayar)
+- Piutang perlu ditagih + umur piutang, stok chasis (umur stok, tipe), daftar "Perlu perhatian"
+Klik baris / kartu membuka Penjualan Unit langsung pada data yang dimaksud.
+
+Penjualan Unit: konfirmasi hapus / posting / batal SPK kini memakai dialog SweetAlert (tampil juga
+di aplikasi Android), dan bisa dibuka dengan tautan ?baru=1, ?id=, ?piutang=Y, ?status=, ?bulan=.
+
+File (6):
+application/controllers/MarketingDashboard.php               (baru)
+application/models/marketing_model/Mod_mk_dashboard.php      (baru)
+application/views/marketing/dashboard.php                    (baru)
+application/views/marketing/penjualan_unit.php               (ubah)
+database/migrasi_v10_dashboard_marketing.sql                 (baru)
+BACA_DULU_update_v10_dashboard_marketing.txt                 (baru)

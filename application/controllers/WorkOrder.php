@@ -88,45 +88,8 @@ class WorkOrder extends MY_Controller
     //Cari Operation
     public function list_operation()
     {
-        $link=$this->uri->segment(1);
-        $idlevel = $this->session->userdata['id_level'];
-        $idlokasi = $this->session->userdata['lokasi'];
-        $get_id = $this->Mod_operation_time->get_by_nama($link);
-        foreach ($get_id as $idnye){
-            $row1 = array();
-            $row1[] = $idnye->id_submenu;
-            $id_sub=$idnye->id_submenu;
-        }
-        $viewLevel = $this->Mod_operation_time->select_by_level($idlevel, $id_sub);
-
-        foreach ($viewLevel as $pel1) {
-            $row1 = array();
-            $row1[] = $pel1->id_submenu;
-            $data1[] = $row1;
-
-            $list = $this->Mod_operation_time->get_datatables();
-            $data = array();
-            $no = $_POST['start'];
-            foreach ($list as $p) {
-                $no++;
-                $row = array();
-                $row[] = $no;
-                $row[] = $p->code;
-                $row[] = $p->duration;
-                $row[] = $p->description;
-                $row[] = $p->price;
-                
-                $data[] = $row;
-            }
-        }
-        $output = array(
-            "draw" => $_POST['draw'],
-            "recordsTotal" => $this->Mod_operation_time->count_all(),
-            "recordsFiltered" => $this->Mod_operation_time->count_filtered(),
-            "data" => $data,
-        );
-        //output to json format
-        echo json_encode($output);
+        // tarif mengikuti jenis bayar WO (Cash / Internal / Warranty / Goodwill)
+        echo json_encode($this->Mod_operation_time->list_untuk_wo((string) $this->input->post('wo_no')));
     }
     //end cari operation
 
@@ -141,10 +104,17 @@ class WorkOrder extends MY_Controller
         $hours = $this->input->post('hours');
         $type_of_work = $this->input->post('type_of_work');
         $price = $this->input->post('harga');
+        // tarif jasa dari XENTRY terbaru sesuai jenis bayar WO (bukan dari isian form)
+        $this->load->library('diskon');
+        $tarif = $this->diskon->tarif_jasa($operation, $this->Mod_operation_time->ciw_wo($wo_no), $type_of_work, (int) $this->input->post('id_ot'), $hours);
+        if ($tarif !== null) $price = $tarif;
+        $price = (float) str_replace(',', '', (string) $price);
 
 
         if ($this->form_validation->run() == TRUE) {
             $result = $this->Mod_work_order->insertOperation($wo_no, $operation, $hours, $type_of_work, $price);
+            $w = $this->db->select('disc_cus, disc_grp')->get_where('tbl_after_sales', array('wo_no' => $wo_no))->row();
+            if ($result > 0 && $w && ($w->disc_cus === 'Y' || $w->disc_grp === 'Y')) $this->diskon->terapkan_service($wo_no, null, null, false);
 
             if ($result > 0) {
                 $out['status'] = '';

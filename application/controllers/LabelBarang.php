@@ -12,9 +12,13 @@ class LabelBarang extends MY_Controller
     public static $TEMPLATE = array(
         'T5030'  => array('Printer label 50 × 30 mm (thermal, 1 label per baris)', 50, 30, 0, 0, '50mm 30mm'),
         'T4020'  => array('Printer label 40 × 20 mm (thermal, kecil)', 40, 20, 0, 0, '40mm 20mm'),
+        'T5025'  => array('Printer label 50 × 25 mm (thermal)', 50, 25, 0, 0, '50mm 25mm'),
+        'T6040'  => array('Printer label 60 × 40 mm (thermal)', 60, 40, 0, 0, '60mm 40mm'),
         'T7040'  => array('Printer label 70 × 40 mm (rak / bin)', 70, 40, 0, 0, '70mm 40mm'),
+        'T10050' => array('Printer label 100 × 50 mm (rak besar / palet)', 100, 50, 0, 0, '100mm 50mm'),
         'A4_3x8' => array('Kertas A4 stiker 3 × 8 (24 label, 70 × 37 mm)', 70, 37.1, 3, 8, 'A4'),
         'A4_4x10'=> array('Kertas A4 stiker 4 × 10 (40 label, 52,5 × 29,7 mm)', 52.5, 29.7, 4, 10, 'A4'),
+        'A4_2x7' => array('Kertas A4 stiker 2 × 7 (14 label, 99 × 38 mm)', 99, 38.1, 2, 7, 'A4'),
     );
 
     public function __construct()
@@ -32,23 +36,48 @@ class LabelBarang extends MY_Controller
         return $s ?: 'cbt';
     }
 
-    /** pilih barang yang akan dicetak */
+    /** halaman pilih & atur label (keranjang label di browser) */
     public function index()
     {
+        $lok = $this->lok();
+        $masuk = $this->db->select('id_masuk, tgl_masuk, nama_supplier, no_po, lokasi')->order_by('tgl_masuk', 'DESC')->order_by('id_masuk', 'DESC')->limit(60)->get('tbl_wh_part_masuk')->result();
+        $so = $this->db->table_exists('tbl_wh_so') ? $this->db->where('status <>', 'BATAL')->order_by('id', 'DESC')->limit(30)->get('tbl_wh_so')->result() : array();
+        $this->template->load('layoutbackend', 'warehouse/label/index', array('page' => 'Cetak Label QR Barang', 'judul' => 'Gudang', 'lok' => $lok,
+            'kategori' => $this->Mod_lapgudang->kategori_list(), 'masuk' => $masuk, 'so' => $so, 'boleh_cetak' => $this->boleh('print'),
+            'tpl_default' => $this->Mod_whutil->setting('label_template', 'T5030')));
+    }
+
+    private function item($b, $lok, $n = 1)
+    {
+        return array('no_part' => trim($b->no_part), 'nama' => trim((string) $b->nama_part), 'rak' => trim((string) $b->{'lok_' . $lok}),
+            'stok' => (float) $b->{'stok_' . $lok}, 'kategori' => (string) $b->nama_kategori, 'n' => max(1, (int) $n));
+    }
+
+    /** cari barang (JSON) untuk ditambahkan ke keranjang label */
+    public function cari()
+    {
+        $lok = $this->lok(); $q = trim((string) $this->input->get('q'));
+        $B = $this->Mod_lapgudang->barang(); $o = array();
+        if (strlen($q) >= 2) foreach ($this->Mod_lapgudang->cari_part($q, 25) as $r) { $k = trim($r->no_part); if (isset($B[$k])) $o[] = $this->item($B[$k], $lok); }
+        $this->json(array('ok' => true, 'data' => $o));
+    }
+
+    /** ambil barang dari sumber: masuk (dok) / so (dok) / filter (kategori, rak, q, bersaldo) -> JSON */
+    public function sumber()
+    {
         $lok = $this->lok(); $sumber = (string) $this->input->get('sumber'); $q = trim((string) $this->input->get('q'));
-        $rows = array(); $judul = '';
-        $B = $this->Mod_lapgudang->barang();
+        $B = $this->Mod_lapgudang->barang(); $rows = array(); $judul = '';
         if ($sumber === 'masuk' && ($id = trim((string) $this->input->get('dok'))) !== '') {
             $h = $this->db->get_where('tbl_wh_part_masuk', array('id_masuk' => $id))->row();
-            $judul = 'Part Masuk ' . $id . ($h ? ' · ' . tgl_singkat($h->tgl_masuk) . ($h->nama_supplier ? ' · ' . $h->nama_supplier : '') : '');
+            $judul = 'Part Masuk ' . $id;
             if ($h) { $l2 = Mod_lapgudang::lok($h->lokasi); if ($l2) $lok = $l2; }
             foreach ($this->db->select('no_part, SUM(jumlah) AS qty', false)->where('id_masuk', $id)->group_by('no_part')->get('tbl_wh_detail_part_masuk')->result() as $r) {
-                $k = trim($r->no_part); if (isset($B[$k])) $rows[] = array($B[$k], max(1, (int) round((float) $r->qty)));
+                $k = trim($r->no_part); if (isset($B[$k])) $rows[] = $this->item($B[$k], $lok, round((float) $r->qty));
             }
         } elseif ($sumber === 'so' && ($id = (int) $this->input->get('dok'))) {
             $h = $this->db->get_where('tbl_wh_so', array('id' => $id))->row();
             if ($h) { $lok = $h->lokasi; $judul = 'Stock Opname ' . $h->no_so; }
-            foreach ($this->db->select('no_part')->get_where('tbl_wh_so_detail', array('id_so' => $id))->result() as $r) { $k = trim($r->no_part); if (isset($B[$k])) $rows[] = array($B[$k], 1); }
+            foreach ($this->db->select('no_part')->get_where('tbl_wh_so_detail', array('id_so' => $id))->result() as $r) { $k = trim($r->no_part); if (isset($B[$k])) $rows[] = $this->item($B[$k], $lok); }
         } elseif ($sumber === 'filter') {
             $kat = (string) $this->input->get('kategori'); $rak = trim((string) $this->input->get('rak')); $bersaldo = (bool) $this->input->get('bersaldo');
             foreach ($B as $k => $b) {
@@ -56,17 +85,13 @@ class LabelBarang extends MY_Controller
                 if ($rak !== '' && stripos(trim((string) $b->{'lok_' . $lok}), $rak) !== 0) continue;
                 if ($bersaldo && $b->{'stok_' . $lok} <= 0) continue;
                 if ($q !== '' && stripos($k . ' ' . $b->nama_part, $q) === false) continue;
-                $rows[] = array($b, 1);
-                if (count($rows) >= 2000) break;
+                $rows[] = $this->item($b, $lok);
+                if (count($rows) >= 1000) break;
             }
             $judul = 'Filter barang';
         }
-        usort($rows, function ($a, $b) use ($lok) { return strcmp($a[0]->{'lok_' . $lok} . $a[0]->no_part, $b[0]->{'lok_' . $lok} . $b[0]->no_part); });
-        $masuk = $this->db->select('id_masuk, tgl_masuk, nama_supplier, no_po, lokasi')->order_by('tgl_masuk', 'DESC')->order_by('id_masuk', 'DESC')->limit(40)->get('tbl_wh_part_masuk')->result();
-        $so = $this->db->table_exists('tbl_wh_so') ? $this->db->where('status <>', 'BATAL')->order_by('id', 'DESC')->limit(20)->get('tbl_wh_so')->result() : array();
-        $this->template->load('layoutbackend', 'warehouse/label/index', array('page' => 'Cetak Label QR Barang', 'judul' => 'Gudang', 'lok' => $lok, 'rows' => $rows,
-            'sumber' => $sumber, 'judul_daftar' => $judul, 'kategori' => $this->Mod_lapgudang->kategori_list(), 'masuk' => $masuk, 'so' => $so,
-            'tpl_default' => $this->Mod_whutil->setting('label_template', 'T5030')));
+        usort($rows, function ($a, $b) { return strcmp($a['rak'] . $a['no_part'], $b['rak'] . $b['no_part']); });
+        $this->json(array('ok' => true, 'judul' => $judul, 'lok' => $lok, 'data' => $rows, 'pesan' => $rows ? '' : 'Tidak ada barang yang cocok.'));
     }
 
     /** halaman cetak; ?id[]=id_part atau POST part[no_part]=jumlah */
@@ -81,6 +106,12 @@ class LabelBarang extends MY_Controller
         $ids = (array) $this->input->get('id');
         if ($ids) {
             foreach ($this->db->select('no_part')->where_in('id_part', array_map('intval', $ids))->get('tbl_wh_barang')->result() as $r) { $k = trim($r->no_part); if (isset($B[$k])) $label[] = array($B[$k], 1); }
+        }
+        // no[] + n[] (aman untuk no. part berisi spasi / titik / garis miring)
+        $no = (array) $this->input->post('no'); $jml = (array) $this->input->post('n');
+        foreach ($no as $i => $k) {
+            $k = trim((string) $k); $n = max(0, min(500, (int) ($jml[$i] ?? 1)));
+            if ($n > 0 && isset($B[$k])) $label[] = array($B[$k], $n);
         }
         foreach ((array) $this->input->post('part') as $k => $n) {
             $n = max(0, min(500, (int) $n)); $k = trim((string) $k);

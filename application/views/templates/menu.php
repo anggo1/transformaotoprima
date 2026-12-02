@@ -2,8 +2,8 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 /*
  * Navbar + Sidebar.
- * Menu dibangun dengan 2 query saja (sebelumnya 2 query per menu) dan di-cache
- * di sesi selama 10 menit per level user.
+ * Menu dibangun oleh library Akses (hak level + hak khusus user) dan di-cache
+ * di sesi selama 10 menit per user.
  */
 $sess    = $this->session->userdata();
 $idlevel = isset($sess['id_level']) ? (int) $sess['id_level'] : 0;
@@ -11,38 +11,16 @@ $asset   = base_url('assets/');
 
 $apl = isset($apl) && is_object($apl) ? $apl : $this->db->get('aplikasi', 1)->row();
 
+$idUser    = isset($sess['id_user']) ? (int) $sess['id_user'] : 0;
 $menuCache = $this->session->userdata('menu_cache');
-if ( ! is_array($menuCache) || (int) $this->session->userdata('menu_cache_level') !== $idlevel
+// cache per user (hak level + hak khusus user), 10 menit; dihapus otomatis saat hak / menu diubah
+if ( ! is_array($menuCache) || (string) $this->session->userdata('menu_cache_level') !== $idlevel . ':' . $idUser
     || (time() - (int) $this->session->userdata('menu_cache_time')) > 600) {
-
-    $mains = $this->db->select('b.id_menu, b.nama_menu, b.icon, b.link')
-        ->from('tbl_akses_menu a')
-        ->join('tbl_menu b', 'a.id_menu = b.id_menu')
-        ->where('a.id_level', $idlevel)
-        ->where('a.view_level', 'Y')
-        ->group_start()->where('b.is_active', 'Y')->or_where('b.is_active IS NULL', null, false)->group_end()
-        ->order_by('b.urutan', 'ASC')
-        ->get()->result_array();
-
-    $subs = $this->db->select('b.id_submenu, b.id_menu, b.nama_submenu, b.icon, b.link')
-        ->from('tbl_akses_submenu a')
-        ->join('tbl_submenu b', 'a.id_submenu = b.id_submenu')
-        ->where('a.id_level', $idlevel)
-        ->where('a.view_level', 'Y')
-        ->group_start()->where('b.is_active', 'Y')->or_where('b.is_active IS NULL', null, false)->group_end()
-        ->order_by('b.urutan', 'ASC')
-        ->get()->result_array();
-
-    $byMenu = array();
-    foreach ($subs as $s) {
-        $byMenu[$s['id_menu']][] = $s;
-    }
-    $menuCache = array();
-    foreach ($mains as $m) {
-        $m['subs']   = isset($byMenu[$m['id_menu']]) ? $byMenu[$m['id_menu']] : array();
-        $menuCache[] = $m;
-    }
-    $this->session->set_userdata(array('menu_cache' => $menuCache, 'menu_cache_level' => $idlevel, 'menu_cache_time' => time()));
+    // di dalam view, $this adalah Loader: ambil library dari instance CI
+    $CIm = &get_instance();
+    $CIm->load->library('akses', null, 'aksesLib');
+    $menuCache = $CIm->aksesLib->menu_user($idUser, $idlevel);
+    $this->session->set_userdata(array('menu_cache' => $menuCache, 'menu_cache_level' => $idlevel . ':' . $idUser, 'menu_cache_time' => time()));
 }
 
 $uriNow = strtolower(trim($this->uri->uri_string(), '/'));
@@ -162,7 +140,7 @@ if ($idlevel) { $lv = $this->db->select('nama_level')->get_where('tbl_userlevel'
 <!-- /.navbar -->
 
 <!-- Sidebar -->
-<aside class="main-sidebar <?php echo $pref['sidebar'] === 'terang' ? 'sidebar-light-primary' : 'sidebar-dark-primary'; ?> top-sidebar">
+<aside class="main-sidebar <?php echo $pref['sidebar'] === 'terang' || ($pref['sidebar'] === 'glassy' && $pref['warna_menu'] === 'salju') ? 'sidebar-light-primary' : 'sidebar-dark-primary'; ?> top-sidebar">
     <a href="<?php echo site_url('dashboard'); ?>" class="brand-link top-brand">
         <img src="<?php echo $logo; ?>" alt="<?php echo html_escape($apl ? $apl->title : ''); ?>" class="brand-image" onerror="this.src='<?php echo base_url('assets/dist/img/Logo.png'); ?>'">
         <span class="brand-text">
@@ -175,7 +153,7 @@ if ($idlevel) { $lv = $this->db->select('nama_level')->get_where('tbl_userlevel'
         <div class="top-menu-search">
             <i class="fas fa-search"></i>
             <input type="search" id="top-menu-search" placeholder="<?php echo html_escape(t('cari_menu')); ?>" autocomplete="off" aria-label="<?php echo html_escape(t('cari_menu')); ?>">
-            <kbd>/</kbd>
+            <kbd class="top-kbd-slash">/</kbd><kbd class="top-kbd-ctrlk">Ctrl K</kbd>
         </div>
 
         <nav class="mt-1">
@@ -235,6 +213,16 @@ if ($idlevel) { $lv = $this->db->select('nama_level')->get_where('tbl_userlevel'
     </div>
 </aside>
 
+<!-- Navigasi bawah (HP & aplikasi, gaya Sinar Express) -->
+<?php $segNow = strtolower((string) $this->uri->segment(1)); ?>
+<nav class="sx-nav-bawah" aria-label="Navigasi bawah">
+    <a href="<?php echo site_url('dashboard'); ?>" class="<?php echo $segNow === '' || $segNow === 'dashboard' ? 'aktif' : ''; ?>"><i class="fas fa-home"></i><span><?php echo $pref['bahasa'] === 'en' ? 'Home' : 'Beranda'; ?></span></a>
+    <a href="#" data-sx-nav="favorit"><i class="fas fa-star"></i><span><?php echo $pref['bahasa'] === 'en' ? 'Favorites' : 'Favorit'; ?></span></a>
+    <a href="#" data-sx-nav="cari" class="sx-nav-bawah__fab" title="<?php echo html_escape(t('cari_menu')); ?>"><i class="fas fa-search"></i></a>
+    <a href="<?php echo site_url('Tampilan'); ?>" class="<?php echo $segNow === 'tampilan' ? 'aktif' : ''; ?>"><i class="fas fa-palette"></i><span><?php echo $pref['bahasa'] === 'en' ? 'Display' : 'Tampilan'; ?></span></a>
+    <a href="#" data-sx-nav="menu"><i class="fas fa-bars"></i><span>Menu</span></a>
+</nav>
+
 <!-- Script inti (dimuat sebelum konten karena skrip di tiap halaman memakai jQuery) -->
 <script src="<?php echo $asset; ?>plugins/jquery/jquery.min.js"></script>
 <script src="<?php echo $asset; ?>plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
@@ -245,6 +233,7 @@ if ($idlevel) { $lv = $this->db->select('nama_level')->get_where('tbl_userlevel'
 <script src="<?php echo $asset; ?>plugins/datepicker-bs4/js/bootstrap-datepicker.id.min.js"></script>
 <script src="<?php echo $asset; ?>plugins/datatables/jquery.dataTables.min.js"></script>
 <script src="<?php echo $asset; ?>plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
+<script src="<?php echo $asset; ?>js/top-table.js?v=7.0.0"></script>
 <script src="<?php echo $asset; ?>plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
 <script src="<?php echo $asset; ?>plugins/datatables-responsive/js/responsive.bootstrap4.min.js"></script>
 <script src="<?php echo $asset; ?>plugins/datatables-buttons/js/dataTables.buttons.min.js"></script>
@@ -268,6 +257,8 @@ if ($idlevel) { $lv = $this->db->select('nama_level')->get_where('tbl_userlevel'
 <?php } ?>
 <script>window.TOP = { baseUrl: '<?php echo base_url(); ?>', siteUrl: '<?php echo rtrim(site_url(), '/'); ?>/', lang: '<?php echo $pref['bahasa']; ?>', tema: '<?php echo $pref['tema']; ?>', txt: { sematkan: <?php echo json_encode(t('sematkan')); ?>, lepas: <?php echo json_encode(t('lepas')); ?> } };</script>
 <script src="<?php echo $asset; ?>js/top-app.js?v=3.0.0"></script>
+<script src="<?php echo $asset; ?>js/top-sinar.js?v=1.0.0"></script>
+<script src="<?php echo $asset; ?>js/top-print.js?v=7.0.0"></script>
 <script src="<?php echo $asset; ?>js/top-chart.js?v=3.0.0" defer></script>
 
 <!-- Content Wrapper -->

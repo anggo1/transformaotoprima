@@ -569,7 +569,7 @@ class Settingwh extends MY_Controller
             $out['msg'] = show_del_msg('Deleted', '20px');
         } else {
             $out['status'] = '';
-            $out['msg'] = show_err_msg('Filed !', '20px');
+            $out['msg'] = show_err_msg('Customer tidak dapat dihapus karena sudah dipakai transaksi.', '20px');
         }
         echo json_encode($out);
     }

@@ -165,26 +165,22 @@ class Mod_estimasi_penawaran extends CI_Model
 
         return $this->db->affected_rows();
     }
-    function update_detailDiskon($id,$diskon,$hrg_part)
-		{			
-		$jml_diskon =str_replace(" ","", $diskon);
-		$total=$hrg_part * $jml_diskon / 100;
-        $harga_asli = $hrg_part;
-        $totalnya = $harga_asli - $total;
-			$sql_update = "UPDATE tbl_wh_detail_estimasi_penawaran SET diskon ='".$this->db->escape_str((string) $jml_diskon)."', harga_net = '".$this->db->escape_str((string) $totalnya)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'"; $this->db->query($sql_update);
-
-		return $this->db->affected_rows();
-			//return $data->row();
-		}
-    function update_detailPo($id,$jml_part,$hrg_part)
-		{			
-		$jml =str_replace(" ","", $jml_part);
-		$total=$hrg_part*$jml;
-			$sql_update = "UPDATE tbl_wh_detail_estimasi_penawaran SET jumlah ='".$this->db->escape_str((string) $jml_part)."', total_harga = '".$this->db->escape_str((string) $total)."', sisa ='".$this->db->escape_str((string) $jml_part)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'"; $this->db->query($sql_update);
-
-		return $this->db->affected_rows();
-			//return $data->row();
-		}
+    function update_detailDiskon($id, $diskon, $hrg_part)
+    {
+        // "10" / "10%" = persen, "Rp 50.000" / > 100 = nominal per unit (lihat Diskon::parse)
+        $this->load->library('diskon');
+        return $this->diskon->simpan_manual('tbl_wh_detail_estimasi_penawaran', $id, strip_tags((string) $diskon)) === false ? 0 : 1;
+    }
+    function update_detailPo($id, $jml_part, $hrg_part)
+    {
+        $jml = (float) str_replace(array(' ', ','), array('', '.'), strip_tags((string) $jml_part));
+        $r = $this->db->get_where('tbl_wh_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 0;
+        $net = (float) $r->harga_net > 0 ? (float) $r->harga_net : (float) $r->harga;
+        $this->db->where('id_detail', (int) $id)->update('tbl_wh_detail_estimasi_penawaran', array('jumlah' => $jml, 'sisa' => $jml,
+            'total_harga' => round($net * $jml), 'total_diskon' => round(((float) $r->harga - $net) * $jml)));
+        return $this->db->affected_rows();
+    }
     function update_remark($id,$remark)
 		{
 			$sql_update = "UPDATE tbl_wh_detail_estimasi_penawaran SET remark ='".$this->db->escape_str((string) $remark)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'"; $this->db->query($sql_update);

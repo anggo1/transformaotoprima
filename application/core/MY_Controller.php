@@ -46,9 +46,17 @@ class MY_Controller extends CI_Controller
         $this->load->library('preferensi');
         $this->load->helper('bahasa');
         $pref = $this->session->userdata('pref');
-        if ( ! is_array($pref)) {
+        // default tampilan dari Administrator dicek paling lama tiap 60 detik: bila berubah, pilihan sesi dimuat ulang
+        $cek = (int) $this->session->userdata('pref_cek');
+        if (is_array($pref) && time() - $cek > 60) {
+            $v = $this->preferensi->versi_default();
+            if ($v !== (string) $this->session->userdata('pref_versi')) $pref = null;
+            $this->session->set_userdata(array('pref_cek' => time(), 'pref_versi' => $v));
+        }
+        if ( ! is_array($pref) || ! isset($pref['gaya'])) {
             $pref = $this->preferensi->get((int) $this->session->userdata('id_user'));
-            $this->session->set_userdata('pref', $pref);
+            $this->session->set_userdata(array('pref' => $pref, 'pref_cek' => time(), 'pref_versi' => $this->preferensi->versi_default()));
+            $this->session->unset_userdata(array('menu_cache', 'menu_cache_level', 'menu_cache_time'));
         }
         $this->lang->load('top', $pref['bahasa'] === 'en' ? 'english' : 'indonesian');
     }
@@ -65,12 +73,14 @@ class MY_Controller extends CI_Controller
         $link    = $link ?: (string) $this->uri->segment(1);
         $idlevel = (int) $this->session->userdata('id_level');
 
-        $row = $this->db->select('a.*')
-            ->from('tbl_akses_submenu a')
-            ->join('tbl_submenu b', 'a.id_submenu = b.id_submenu')
-            ->where('a.id_level', $idlevel)
-            ->where('b.link', $link)
-            ->limit(1)->get()->row();
+        $row = null;
+        $sub = $this->db->select('id_submenu')->get_where('tbl_submenu', array('link' => $link), 1)->row();
+        if ($sub) {
+            // hak khusus user (menimpa hak level), lalu hak level
+            if ($this->db->table_exists('tbl_akses_user'))
+                $row = $this->db->get_where('tbl_akses_user', array('id_user' => (int) $this->session->userdata('id_user'), 'id_submenu' => $sub->id_submenu), 1)->row();
+            if ( ! $row) $row = $this->db->get_where('tbl_akses_submenu', array('id_level' => $idlevel, 'id_submenu' => $sub->id_submenu), 1)->row();
+        }
 
         if ( ! $row) {
             // Super Admin (level 1) selalu punya akses penuh
@@ -82,6 +92,35 @@ class MY_Controller extends CI_Controller
             $this->akses = $row;
         }
         return $row;
+    }
+
+    /** daftar wilayah (nama_kota) yang boleh dikelola user ini; di-cache di sesi 10 menit */
+    protected function wilayah_akses()
+    {
+        $c = $this->session->userdata('wilayah_cache');
+        if (is_array($c) && isset($c['t']) && time() - $c['t'] < 600) return $c['w'];
+        $this->load->library('akses', null, 'aksesLib');
+        $w = $this->aksesLib->wilayah_user((int) $this->session->userdata('id_user'), (int) $this->session->userdata('id_level'));
+        $this->session->set_userdata('wilayah_cache', array('t' => time(), 'w' => $w));
+        return $w;
+    }
+
+    /** true bila user boleh mengelola semua wilayah (berhak memilih "Semua wilayah") */
+    protected function wilayah_semua()
+    {
+        $this->load->library('akses', null, 'aksesLib');
+        return count(array_diff($this->aksesLib->semua_wilayah(), $this->wilayah_akses())) === 0;
+    }
+
+    /**
+     * Validasi pilihan wilayah dari form: '' = semua wilayah (hanya bila user berhak semua wilayah).
+     * Menghentikan request (403 JSON) bila tidak berhak.
+     */
+    protected function wajib_wilayah($w)
+    {
+        $w = trim((string) $w);
+        if ($w === '' ? $this->wilayah_semua() : in_array($w, $this->wilayah_akses(), true)) return $w;
+        $this->json(array('status' => FALSE, 'error' => TRUE, 'pesan' => 'Anda tidak berhak mengelola data wilayah ' . ($w === '' ? 'Semua wilayah' : $w) . '.'), 403);
     }
 
     /** true bila user punya hak tertentu: view|add|edit|delete|print|upload */

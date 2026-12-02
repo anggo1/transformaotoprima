@@ -5,7 +5,11 @@ $tg = function ($t) { return Mod_lapservice::tgl_ok($t) ? date('d/m/Y', strtotim
 $jm = function ($t) { return $t !== null && trim((string) $t) !== '' && substr((string) $t, 0, 5) !== '00:00' ? substr((string) $t, 0, 5) : ''; };
 $rp = function ($n) { return 'Rp ' . number_format((float) $n, 0, ',', '.'); };
 $c = $r->cus;
-$judul = array('wo' => 'WORK ORDER', 'preorder' => 'PRE ORDER / VEHICLE RECEPTION', 'estimasi' => 'ESTIMASI PENAWARAN SPAREPART', 'partorder' => 'PART ORDER', 'partrequest' => 'PART REQUEST', 'jobtime' => 'JOB TIME CARD', 'workshop' => 'WORKSHOP REPORT', 'ringkasan' => 'LAPORAN SERVICE')[$jenis];
+$judul = array('wo' => 'Workshop Order Form', 'preorder' => 'Pre Order Form', 'estimasi' => 'Quotation Form', 'partorder' => 'Part Order', 'partrequest' => 'Part Order Request', 'jobtime' => 'Job Time Card Report', 'workshop' => 'Workshop Report', 'ringkasan' => 'Laporan Service', 'appointment' => 'Service Appointment')[$jenis];
+// data kendaraan: km saat ini = mileage WO; service terakhir = isian appointment, fallback kunjungan sebelumnya
+$lsTgl = Mod_lapservice::tgl_ok($r->last_service_date ?? null) ? $r->last_service_date : $r->prev_date;
+$lsKm = trim((string) ($r->last_mileage ?? '')) !== '' ? trim((string) $r->last_mileage) : $r->prev_mileage;
+$regDate = Mod_lapservice::tgl_ok($r->reg_date ?? null) ? $r->reg_date : null;
 $ciw = Mod_lapservice::$CIW[$r->status_service] ?? $r->status_service;
 $ops = $r->op_wo ?: $r->op_pre;
 $kotak = function ($on) { return '<span class="cb">' . ($on ? '&#10004;' : '') . '</span>'; };
@@ -47,40 +51,95 @@ $modal = ! empty($modal); // dibuka di dalam modal (iframe): tanpa toolbar & tan
         margin: 0 auto;
     }
 
+    /* kop standar Mercedes-Benz: logo bintang paling atas, judul kiri, identitas dealer kanan */
     .kop {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: center;
-        border-bottom: 2px solid #000;
-        padding-bottom: 5px;
-        margin-bottom: 6px;
+        margin-bottom: 8px;
     }
 
     .kop .logo {
         text-align: center;
+        height: 17mm;
     }
 
     .kop .logo img {
-        height: 15mm;
+        height: 17mm;
+    }
+
+    .kop .baris {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-top: 4mm;
     }
 
     .kop .pt {
-        text-align: right;
-        font-size: 10px;
+        text-align: left;
+        font-size: 10.5px;
+        line-height: 1.35;
     }
 
     .kop .pt b {
-        font-size: 12px;
+        font-family: "Corporate A", "Times New Roman", Georgia, serif;
+        font-weight: 400;
+        font-size: 16px;
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    .kop .pt .merah {
+        color: #d0021b;
     }
 
     .kop .judul b {
-        font-size: 15px;
-        letter-spacing: .03em;
+        font-size: 13px;
         display: block;
     }
 
     .kop .judul span {
-        font-size: 10px;
+        font-size: 9.5px;
+        color: #333;
+    }
+
+    .wr .kv td {
+        border: 0;
+        padding: 2px 3px;
+    }
+
+    .wr .kv td:nth-child(even) {
+        border-bottom: 1px solid #000;
+    }
+
+    .ttd2 {
+        margin-top: 12px;
+        page-break-inside: avoid;
+    }
+
+    .ttd2 .k {
+        display: grid;
+        grid-template-columns: repeat(var(--n, 2), 1fr);
+        text-align: center;
+    }
+
+    .ttd2 .h {
+        font-weight: 700;
+        font-size: 11px;
+    }
+
+    .ttd2 .nm {
+        margin-top: 46px;
+        font-size: 10.5px;
+    }
+
+    .ttd2 .ln {
+        border-top: 1.5px solid #000;
+        margin-top: 2px;
+    }
+
+    .ttd2 .sub {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        font-size: 9px;
+        padding-top: 2px;
     }
 
     h4 {
@@ -299,21 +358,33 @@ $modal = ! empty($modal); // dibuka di dalam modal (iframe): tanpa toolbar & tan
     <?php if ( ! $modal) { ?>
     <div class="bar">
         <button onclick="window.print()">Cetak</button>
-        <?php foreach (array('ringkasan' => 'Laporan lengkap', 'preorder' => 'Pre Order', 'estimasi' => 'Estimasi', 'partorder' => 'Part Order', 'partrequest' => 'Part Request', 'wo' => 'Work Order', 'jobtime' => 'Job Time', 'workshop' => 'WOR') as $k => $l) if ($k !== $jenis) { ?><a
+        <?php foreach (array('appointment' => 'Appointment', 'ringkasan' => 'Laporan lengkap', 'preorder' => 'Pre Order', 'estimasi' => 'Estimasi', 'partorder' => 'Part Order', 'partrequest' => 'Part Request', 'wo' => 'Work Order', 'jobtime' => 'Job Time', 'workshop' => 'WOR') as $k => $l) if ($k !== $jenis) { ?><a
             href="<?php echo site_url('ReportService/cetak/' . $k . '/' . rawurlencode($r->wo_no)); ?>"><?php echo $l; ?></a><?php } ?>
         <span>WO <?php echo $e($r->wo_no); ?> · A4 · skala 100%</span>
     </div>
     <?php } ?>
     <?php
-$kop = function ($judul2 = null) use ($apl, $base, $judul, $e, $r, $tg) { ?>
+$kop = function ($judul2 = null, $nomor = null) use ($apl, $base, $judul, $e, $r, $tg) {
+    // identitas dealer cukup sampai "Truck and Bus in Indonesia" (tanpa alamat / telp), kata Truck & Bus merah
+    $st = $e($apl ? preg_replace('/\s+/', ' ', trim((string) $apl->status)) : '');
+    $st = preg_replace('/(Mercedes-Benz)\s+/i', '$1<br>', $st, 1);
+    $st = preg_replace('/\b(Truck|Bus)\b/', '<span class="merah">$1</span>', $st); ?>
     <div class="kop">
-        <div class="judul"><b><?php echo $judul2 ?: $judul; ?></b><span>No. WO <?php echo $e($r->wo_no); ?> ·
-                <?php echo $tg($r->date_open_wo); ?></span></div>
         <div class="logo"><img src="<?php echo $base; ?>assets/dist/img/logo_mercedes.png" alt=""
-                onerror="this.style.display='none'"></div>
-        <div class="pt">
-            <b><?php echo $e($apl ? $apl->nama_owner : ''); ?></b><br><?php echo $e($apl ? $apl->status : ''); ?><br><?php echo $e($apl ? trim($apl->alamat . ', ' . $apl->kota) : ''); ?><?php echo $apl && $apl->tlp ? '<br>Telp. ' . $e($apl->tlp) : ''; ?>
+                onerror="this.style.visibility='hidden'"></div>
+        <div class="baris">
+            <div class="judul"><b><?php echo $judul2 ?: $judul; ?></b><span><?php echo $nomor !== null ? $nomor : 'No. WO ' . $e($r->wo_no); ?> · <?php echo $tg($r->date_open_wo); ?></span></div>
+            <div class="pt"><b><?php echo $e($apl ? $apl->nama_owner : ''); ?></b><?php echo $st; ?></div>
         </div>
+    </div>
+    <?php };
+/* tanda tangan standar: judul tebal, nama di atas satu garis hitam panjang yang menyambung */
+$ttd = function (array $kolom, $info = false) use ($e) { ?>
+    <div class="ttd2" style="--n:<?php echo count($kolom); ?>">
+        <div class="k h"><?php foreach ($kolom as $j => $n) echo '<div>' . $j . '</div>'; ?></div>
+        <div class="k nm"><?php foreach ($kolom as $j => $n) echo '<div>' . ($n !== '' ? $e($n) : '&nbsp;') . '</div>'; ?></div>
+        <div class="ln"></div>
+        <?php if ($info) { ?><div class="sub"><span>e-Mail:</span><span>Fax:</span><span>Account no:</span></div><?php } ?>
     </div>
     <?php };
 $footer = function () use ($apl, $base) { if ($apl && trim((string) $apl->footer) !== '') { ?><div class="foot"><img
@@ -354,35 +425,33 @@ $pelanggan = function () use ($c, $r, $e, $tg) { ?>
             <tr>
                 <td><span class="lbl">Date</span><?php echo $tg($r->date_open_wo); ?></td>
                 <td><span class="lbl">Customer no.</span><?php echo $e($r->customer); ?></td>
-                <td><span
-                        class="lbl">Jenis</span><?php echo $e(Mod_lapservice::$CIW[$r->status_service] ?? $r->status_service); ?><?php echo $r->free_service === 'Y' ? ' · FREE' : ''; ?>
-                </td>
+                <td style="width:20%"><span class="lbl">Page</span>&nbsp;</td>
             </tr>
         </table>
     </div>
     <?php };
-$kendaraan = function ($aktif = true) use ($r, $e, $tg, $jm, $kotak) { ?>
+$kendaraan = function ($mode = 'po') use ($r, $e, $tg, $jm, $kotak, $lsTgl, $lsKm, $regDate) { ?>
     <table class="g" style="margin-top:6px">
         <tr>
-            <td><span class="lbl">Registration no.</span><span class="val"><?php echo $e($r->no_pol); ?></span></td>
-            <td><span class="lbl">VIN no.</span><span class="val"><?php echo $e($r->vin); ?></span></td>
-            <td><span class="lbl">Sales designation</span><span class="val"><?php echo $e($r->type); ?></span></td>
+            <td style="width:25%"><span class="lbl">Registration no.</span><span class="val"><?php echo $e($r->no_pol); ?></span></td>
+            <td style="width:25%"><span class="lbl">Chassis no. / VIN</span><span class="val"><?php echo $e($r->vin); ?></span></td>
+            <td style="width:25%"><span class="lbl">Sales designation</span><span class="val"><?php echo $e($r->type); ?></span></td>
             <td><span class="lbl">Reception date / time</span><span
                     class="val"><?php echo $tg($r->date_open_wo) . ' ' . $jm($r->clockin); ?></span></td>
         </tr>
         <tr>
-            <td><span class="lbl">Mileage / km</span><span class="val"><?php echo $r->prev_mileage !== '' ? $e($r->prev_mileage) : '&nbsp;'; ?></span></td>
+            <td><span class="lbl">Mileage / km</span><span class="val"><?php echo trim((string) $r->mileage) !== '' ? $e($r->mileage) : '&nbsp;'; ?></span></td>
             <td><span class="lbl">Engine no.</span><span class="val"><?php echo $e($r->engine_no); ?></span></td>
-            <td><span class="lbl">Active reception</span><span
-                    class="val"><?php echo $aktif ? $kotak(false) . 'Yes &nbsp; ' . $kotak(false) . 'No' : ''; ?></span>
-            </td>
+            <?php if ($mode === 'po') { ?><td><span class="lbl">Active reception</span><span
+                    class="val"><?php echo $kotak(false) . 'Yes &nbsp; ' . $kotak(false) . 'No'; ?></span></td>
+            <?php } else { ?><td><span class="lbl">Account no.</span><span class="val">&nbsp;</span></td><?php } ?>
             <td><span class="lbl">Received by</span><span class="val"><?php echo $e($r->sa_name); ?></span></td>
         </tr>
         <tr>
             <td><span class="lbl">Routing no.</span><span class="val">&nbsp;</span></td>
-            <td><span class="lbl">Last service date / km</span><span
-                    class="val"><?php echo $tg($r->date_open_wo) . (trim((string) $r->mileage) !== '' ? ' / ' . $e($r->mileage) : ''); ?></span></td>
-            <td><span class="lbl">Date of 1st registration</span><span class="val">&nbsp;</span></td>
+            <td><span class="lbl">Last service date / mileage</span><span
+                    class="val"><?php echo trim($tg($lsTgl) . ($lsKm !== '' ? ' / ' . $e($lsKm) : ''), ' /') ?: '&nbsp;'; ?></span></td>
+            <td><span class="lbl">Date of 1st registration</span><span class="val"><?php echo $regDate ? $tg($regDate) : '&nbsp;'; ?></span></td>
             <td><span class="lbl">Deadline / time</span><span
                     class="val"><?php echo $tg($r->dead_line) . ' ' . $jm($r->dead_time); ?></span></td>
         </tr>
@@ -411,18 +480,7 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
 
     <?php if ($jenis === 'wo') { ?>
     <div class="hal">
-        <?php $kop(); $pelanggan(); $kendaraan(); ?>
-        <div style="margin:4px 0">Is this vehicle related to campaign <?php echo $kotak(false); ?>No
-            <?php echo $kotak(false); ?>Yes &nbsp;&nbsp; Mobility service <?php echo $kotak(false); ?>No
-            <?php echo $kotak(false); ?>Yes &nbsp;&nbsp; Storing <?php echo $kotak($r->storing === 'Y'); ?></div>
-        <?php if (trim((string) $r->customer_complain) !== '') { ?><table class="g">
-            <tr>
-                <th>Customer complaint</th>
-            </tr>
-            <tr>
-                <td><?php echo nl2br($e($r->customer_complain)); ?></td>
-            </tr>
-        </table><?php } ?>
+        <?php $kop(null, 'No. ' . $e($r->wo_doc ? $r->wo_doc->no_work_order : $r->wo_no) . ' · WO ' . $e($r->wo_no)); $pelanggan(); $kendaraan('wo'); ?>
         <?php $operasi($r->op_wo ?: $r->op_pre, $r->op_wo ? 'jumlah' : 'hours'); ?>
         <table style="margin-top:6px">
             <tr>
@@ -441,24 +499,36 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
                     5. Hal lain di luar ketentuan ini diatur tersendiri oleh masing-masing dealer.</td>
             </tr>
         </table>
-        <div class="ttd">
-            <div>Customer's signature &amp; name<span>( ................................ )</span></div>
-            <div>Service Adviser's signature &amp; name<span><?php echo $e($r->sa_name ?: $oleh); ?></span></div>
-        </div>
+        <?php $ttd(array("Customer's signature &amp; name" => '', "Service Adviser's signature &amp; name" => $r->sa_name ?: $oleh), true); ?>
         <?php $footer(); ?>
     </div>
 
+    <?php } elseif ($jenis === 'appointment') { $ciwN = Mod_lapservice::$CIW[$r->status_service] ?? $r->status_service; ?>
+    <div class="hal">
+        <?php $kop(); $pelanggan(); $kendaraan('po'); ?>
+        <table class="g" style="margin-top:6px">
+            <tr><th style="width:50%">Customer complaint / permintaan</th><th>Catatan (remarks)</th></tr>
+            <tr><td style="height:70px"><?php echo nl2br($e($r->customer_complain)) ?: '&nbsp;'; ?></td><td><?php echo nl2br($e($r->remarks)) ?: '&nbsp;'; ?></td></tr>
+        </table>
+        <table class="g" style="margin-top:6px">
+            <tr><th>Jenis layanan</th><th>Pembayaran</th><th>Storing</th><th>Jadwal masuk</th><th>Target selesai</th></tr>
+            <tr>
+                <td><?php echo $kotak($r->free_service !== 'Y'); ?>Non free &nbsp; <?php echo $kotak($r->free_service === 'Y'); ?>Free service</td>
+                <td class="b"><?php echo $e($ciwN); ?></td>
+                <td><?php echo $kotak($r->storing === 'Y'); ?>Ya</td>
+                <td><?php echo $tg($r->date_open_wo) . ' ' . $jm($r->clockin); ?></td>
+                <td><?php echo $tg($r->dead_line) . ' ' . $jm($r->dead_time); ?></td>
+            </tr>
+        </table>
+        <p class="ket" style="margin-top:6px">Mohon membawa STNK & buku service saat kendaraan diserahkan. Nomor WO di atas dipakai untuk Pre Order, Work Order dan seluruh dokumen service berikutnya.</p>
+        <?php $ttd(array("Customer's signature &amp; name" => $c ? $c->nama_cus : $r->customer_name, "Service Adviser's signature &amp; name" => $r->sa_name ?: $oleh), true); ?>
+        <?php $footer(); ?>
+    </div>
     <?php } elseif ($jenis === 'preorder') { $p = $r->pre; $v = function ($k) use ($p) { return $p && isset($p->$k) && $p->$k === 'Y'; }; ?>
     <div class="hal">
-        <?php $kop($p ? 'PRE ORDER ' . $e($p->no_pre_order) : null); $pelanggan(); $kendaraan(); ?>
-        <?php if (trim((string) $r->customer_complain) !== '') { ?><table class="g" style="margin-top:4px">
-            <tr>
-                <th>Customer complaint</th>
-            </tr>
-            <tr>
-                <td><?php echo nl2br($e($r->customer_complain)); ?></td>
-            </tr>
-        </table><?php } ?>
+        <?php $kop(null, $p ? 'No. ' . $e($p->no_pre_order) . ' · WO ' . $e($r->wo_no) : null); $pelanggan(); $kendaraan('po'); ?>
+        <div style="margin:5px 0 2px">Is this vehicle related to campaign? <?php echo $kotak(false); ?>No <?php echo $kotak(false); ?>Yes
+            &nbsp;&nbsp;&nbsp; Mobility Service <?php echo $kotak(false); ?>No <?php echo $kotak(false); ?>Yes</div>
         <?php $operasi($r->op_pre); ?>
         <div class="dua" style="margin-top:6px;grid-template-columns:1fr 1fr">
             <table class="g">
@@ -502,106 +572,69 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
                 </td>
             </tr>
         </table>
-        <div class="ttd">
-            <div>This order is placed in accordance with our general terms of business<br>Customer's signature &amp;
-                name<span>( ................................ )</span></div>
-            <div><br>Service Adviser's signature &amp; name<span><?php echo $e($r->sa_name ?: $oleh); ?></span></div>
-        </div>
+        <div style="margin-top:8px">This order is placed in accordance with our general terms of business.</div>
+        <?php $ttd(array("Customer's signature &amp; name" => '', "Service Adviser's signature &amp; name" => $r->sa_name ?: $oleh), true); ?>
         <?php $footer(); ?>
     </div>
 
-    <?php } elseif ($jenis === 'estimasi') { $k = $r->est; ?>
+    <?php } elseif ($jenis === 'estimasi') { $k = $r->est;
+    // Quotation Form standar: jasa (labor) lalu part, kolom harga, diskon & total
+    $jasaR = array(); $partR = array();
+    foreach ($r->est_det as $d) { if (($d->validasi_jenis ?? '') === 'S') $jasaR[] = $d; else $partR[] = $d; }
+    $tglQ = $k && Mod_lapservice::tgl_ok($k->tgl_estimasi_penawaran) ? $k->tgl_estimasi_penawaran : $r->date_open_wo;
+    $sumJ = 0; $sumP = 0; $dsk = 0; ?>
     <div class="hal">
-        <?php $kop($k ? 'ESTIMASI PENAWARAN ' . $e($k->kode_estimasi_penawaran) : null); $pelanggan(); ?>
-        <?php if ($k) { ?>
+        <?php $kop(null, $k ? 'No. ' . $e($k->kode_estimasi_penawaran) . ' · WO ' . $e($r->wo_no) : null); $pelanggan(); ?>
+        <div style="margin:5px 0;font-weight:700">All prices quoted are valid until: <?php echo Mod_lapservice::tgl_ok($tglQ) ? date('d/m/Y', strtotime($tglQ . ' +14 days')) : ''; ?></div>
+        <?php $kendaraan('wo'); ?>
         <table class="g" style="margin-top:6px">
             <tr>
-                <td><span class="lbl">Registration no.</span><span
-                        class="val"><?php echo $e($k->no_reg ?: $r->no_pol); ?></span></td>
-                <td><span class="lbl">VIN no.</span><span class="val"><?php echo $e($k->no_vin ?: $r->vin); ?></span>
-                </td>
-                <td><span class="lbl">Sales designation</span><span
-                        class="val"><?php echo $e($k->sales_design ?: $r->type); ?></span></td>
-                <td><span class="lbl">Date / time received</span><span
-                        class="val"><?php echo $e($k->date_received); ?></span></td>
-            </tr>
-            <tr>
-                <td><span class="lbl">Mileage / km</span><span
-                        class="val"><?php echo $e($k->millage ?: $r->mileage); ?></span></td>
-                <td><span class="lbl">Engine no.</span><span
-                        class="val"><?php echo $e($k->engine_no ?: $r->engine_no); ?></span></td>
-                <td><span class="lbl">Account no.</span><span class="val"><?php echo $e($k->acc_no); ?></span></td>
-                <td><span class="lbl">Received by</span><span
-                        class="val"><?php echo $e($k->received_by ?: $r->sa_name); ?></span></td>
-            </tr>
-            <tr>
-                <td><span class="lbl">Routing no.</span><span class="val"><?php echo $e($k->routing_no); ?></span></td>
-                <td><span class="lbl">Last service / km</span><span class="val"><?php echo $e($k->last_km); ?></span>
-                </td>
-                <td><span class="lbl">Date of 1st registration</span><span
-                        class="val"><?php echo $e($k->date_of_regis); ?></span></td>
-                <td><span class="lbl">Tanggal estimasi</span><span
-                        class="val"><?php echo $tg($k->tgl_estimasi_penawaran); ?></span></td>
-            </tr>
-        </table>
-        <?php } else $kendaraan(false); ?>
-        <table class="g" style="margin-top:6px">
-            <tr>
-                <th class="c" style="width:5%">No</th>
-                <th style="width:16%">Part number</th>
-                <th>Description</th>
-                <th class="r" style="width:12%">Price</th>
+                <th style="width:16%">Item</th>
+                <th>Service &amp; supplies</th>
                 <th class="c" style="width:7%">Qty</th>
-                <th class="r" style="width:13%">Amount</th>
-                <th style="width:13%">Remarks</th>
+                <th class="r" style="width:13%">Price</th>
+                <th class="r" style="width:13%">Discount</th>
+                <th class="r" style="width:14%">Total</th>
             </tr>
-            <?php $i = 0; $sub = 0; foreach ($r->est_det as $d) { $amt = (float) $d->harga_net * (float) $d->jumlah; $sub += $amt; ?>
+            <?php $i = 0; foreach (array_merge($jasaR, $partR) as $d) {
+                $q = (float) $d->jumlah; $h = (float) $d->harga; $n = (float) $d->harga_net ?: $h; $t = $n * $q; $pot = max(0, ($h - $n) * $q); $dsk += $pot;
+                if (($d->validasi_jenis ?? '') === 'S') $sumJ += $t; else $sumP += $t; $i++; ?>
             <tr>
-                <td class="c"><?php echo ++$i; ?></td>
                 <td><?php echo $e($d->no_part); ?></td>
-                <td><?php echo $e($d->nama_part); ?></td>
-                <td class="r"><?php echo $rp($d->harga_net); ?></td>
-                <td class="c"><?php echo $e($d->jumlah); ?></td>
-                <td class="r"><?php echo $rp($amt); ?></td>
-                <td><?php echo $e($d->remark); ?></td>
+                <td><?php echo $e($d->nama_part); ?><?php echo trim((string) $d->remark) !== '' ? '<div style="font-size:9px">' . $e($d->remark) . '</div>' : ''; ?></td>
+                <td class="c"><?php echo $e(rtrim(rtrim(number_format($q, 2, ',', '.'), '0'), ',')); ?></td>
+                <td class="r"><?php echo $rp($h); ?></td>
+                <td class="r"><?php echo $pot > 0 ? ((isset($d->diskon_tipe) && $d->diskon_tipe === 'N') ? $rp($pot) : (trim((string) $d->diskon) !== '' ? $e($d->diskon) . '% · ' : '') . $rp($pot)) : ''; ?></td>
+                <td class="r"><?php echo $rp($t); ?></td>
             </tr>
-            <?php } echo $blank(max(2, 6 - $i), 7); foreach ($r->est_note as $n) { ?><tr>
-                <td></td>
-                <td></td>
-                <td colspan="5" style="font-size:9px">** <?php echo $e($n->remark); ?></td>
-            </tr><?php }
-        $ppn = $k ? (float) $k->ppn : 0; ?>
-            <tr class="total">
-                <td colspan="5" class="r">Subtotal</td>
-                <td class="r"><?php echo $rp($sub); ?></td>
-                <td></td>
-            </tr>
-            <tr class="total">
-                <td colspan="5" class="r">PPN
-                    <?php echo $ppn ? rtrim(rtrim(number_format($ppn, 2, ',', '.'), '0'), ',') . '%' : ''; ?></td>
-                <td class="r"><?php echo $rp($sub * $ppn / 100); ?></td>
-                <td></td>
-            </tr>
-            <tr class="total">
-                <td colspan="5" class="r">TOTAL</td>
-                <td class="r"><?php echo $rp($sub * (1 + $ppn / 100)); ?></td>
-                <td></td>
-            </tr>
+            <?php } echo $blank(max(2, 10 - $i), 6); foreach ($r->est_note as $nt) { ?><tr>
+                <td></td><td colspan="5" style="font-size:9px">** <?php echo $e($nt->remark); ?></td>
+            </tr><?php } ?>
         </table>
-        <?php if ( ! $r->est_det) { ?><p class="ket">Belum ada data estimasi penawaran untuk WO ini (menu Estimasi
-            Penawaran Service).</p><?php } ?>
-        <p class="ket">Harga dapat berubah sewaktu-waktu. Estimasi berlaku 14 hari sejak tanggal diterbitkan, kecuali
-            disepakati lain.</p>
-        <div class="ttd">
-            <div>Disetujui pelanggan<span>( ................................ )</span></div>
-            <div>Hormat kami,<span><?php echo $e(($k ? $k->user : '') ?: $oleh); ?></span></div>
+        <?php $ppn = $k ? (float) $k->ppn : 0; $bea = $k ? (float) str_replace(',', '', (string) $k->bea_kirim) : 0; $tot = $sumJ + $sumP + $bea; $nPpn = round($tot * $ppn / 100); ?>
+        <div class="dua" style="margin-top:6px;grid-template-columns:1fr 1fr">
+            <table class="g">
+                <tr><td>Sub total part</td><td class="r"><?php echo $rp($sumP); ?></td></tr>
+                <tr><td>Sub total surcharge</td><td class="r"><?php echo $bea ? $rp($bea) : ''; ?></td></tr>
+                <tr><td>Sub total labor</td><td class="r"><?php echo $rp($sumJ); ?></td></tr>
+                <tr><td>Sub total sublet</td><td class="r"></td></tr>
+                <?php if ($dsk > 0) { ?><tr><td><i>Total discount (sudah dipotong)</i></td><td class="r"><i><?php echo $rp($dsk); ?></i></td></tr><?php } ?>
+            </table>
+            <table class="g">
+                <tr><td>Total</td><td class="r"><?php echo $rp($tot); ?></td></tr>
+                <tr><td>PPN <?php echo $ppn ? rtrim(rtrim(number_format($ppn, 2, ',', '.'), '0'), ',') . '%' : ''; ?></td><td class="r"><?php echo $rp($nPpn); ?></td></tr>
+                <tr><td>Total + PPN</td><td class="r"><?php echo $rp($tot + $nPpn); ?></td></tr>
+                <tr><td>Stamp</td><td class="r"></td></tr>
+                <tr class="total"><td>Grand total</td><td class="r"><?php echo $rp($tot + $nPpn); ?></td></tr>
+            </table>
         </div>
+        <?php if ( ! $r->est_det) { ?><p class="ket">Belum ada data estimasi penawaran untuk WO ini (menu Estimasi Penawaran Service).</p><?php } ?>
+        <?php $ttd(array('' => '', "Service Adviser's signature &amp; name" => ($k ? $k->user : '') ?: ($r->sa_name ?: $oleh)), true); ?>
         <?php $footer(); ?>
     </div>
-
     <?php } elseif ($jenis === 'partorder') { $k = $r->est; ?>
     <div class="hal">
-        <?php $kop('PART ORDER' . ($k ? ' · ' . $e($k->kode_estimasi_penawaran) : '')); $pelanggan(); $kendaraan(false); ?>
+        <?php $kop(null, $k ? 'No. ' . $e($k->kode_estimasi_penawaran) . ' · WO ' . $e($r->wo_no) : null); $pelanggan(); $kendaraan('lain'); ?>
         <table class="g" style="margin-top:6px">
             <tr>
                 <th class="c" style="width:5%">No</th>
@@ -643,7 +676,7 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
 
     <?php } elseif ($jenis === 'partrequest') { $k = $r->est; $ppn = $k && isset($k->ppn) && (float) $k->ppn > 0 ? (float) $k->ppn : 11; $pq = $r->part_req ? end($r->part_req) : null; ?>
     <div class="hal">
-        <?php $kop('PART REQUEST' . ($pq ? ' · ' . $e($pq->kode_pr) : '')); $pelanggan(); $kendaraan(false); ?>
+        <?php $kop(null, $pq ? 'No. ' . $e($pq->kode_pr) . ' · WO ' . $e($r->wo_no) : null); $pelanggan(); $kendaraan('lain'); ?>
         <table class="g" style="margin-top:6px">
             <tr>
                 <td style="width:34%"><span class="lbl">Mechanic</span><span class="val"><?php echo $e(implode(', ', array_unique(array_map(function ($x) { return trim($x->nama); }, $r->part_req)))) ?: '&nbsp;'; ?></span></td>
@@ -696,7 +729,7 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
     $tot = array('C' => 0, 'I' => 0, 'W' => 0, 'GW' => 0); $all = 0;
     $kode = isset($tot[$r->status_service]) ? $r->status_service : 'C'; ?>
     <div class="hal">
-        <?php $kop('JOB TIME CARD'); ?>
+        <?php $kop(); ?>
         <table class="g">
             <tr>
                 <td style="width:50%"><span class="lbl">Mechanic name</span><span
@@ -773,32 +806,26 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
                 <td class="r b"><?php echo number_format($all, 2, ',', '.'); ?></td>
             </tr>
         </table>
-        <div class="ttd" style="--n:3">
-            <div>
-                Mekanik<span><?php echo $e(implode(', ', array_keys($mekNama))) ?: '( ........................ )'; ?></span>
-            </div>
-            <div>Foreman<span>( ........................ )</span></div>
-            <div>Service Advisor<span><?php echo $e($r->sa_name); ?></span></div>
-        </div>
+
         <?php $footer(); ?>
     </div>
 
     <?php } elseif ($jenis === 'workshop') { $mek = array(); foreach ($r->labor as $l) $mek[trim((string) $l->nama)] = true; ?>
     <div class="hal">
-        <?php $kop('WORKSHOP REPORT'); ?>
-        <table class="g">
+        <?php $kop(); ?>
+        <table class="g wr">
             <tr>
-                <td><span class="lbl">Date</span><span class="val"><?php echo $tg($r->date_open_wo); ?></span></td>
-                <td><span class="lbl">WIP number</span><span class="val"><?php echo $e($r->wo_no); ?></span></td>
-                <td colspan="2"><span class="lbl">Customer name</span><span
-                        class="val"><?php echo $e($r->customer_name); ?></span></td>
-            </tr>
-            <tr>
-                <td><span class="lbl">Chassis number</span><span class="val"><?php echo $e($r->vin); ?></span></td>
-                <td><span class="lbl">Engine number</span><span class="val"><?php echo $e($r->engine_no); ?></span></td>
-                <td><span class="lbl">Reg. number</span><span class="val"><?php echo $e($r->no_pol); ?></span></td>
-                <td><span class="lbl">Type / mileage</span><span
-                        class="val"><?php echo $e($r->type . ' · ' . $r->mileage . ' km'); ?></span></td>
+                <td style="width:50%;padding:4px 6px">
+                    <table class="kv"><tr><td>Date</td><td>: <?php echo $tg($r->date_open_wo); ?></td></tr>
+                        <tr><td>WIP number</td><td>: <?php echo $e($r->wo_no); ?></td></tr>
+                        <tr><td>Chassis number</td><td>: <?php echo $e($r->vin); ?></td></tr>
+                        <tr><td>Engine number</td><td>: <?php echo $e($r->engine_no); ?></td></tr></table>
+                </td>
+                <td style="padding:4px 6px">
+                    <table class="kv"><tr><td>Customer name</td><td colspan="3">: <?php echo $e($c ? $c->nama_cus : $r->customer_name); ?></td></tr>
+                        <tr><td>Reg. number</td><td>: <?php echo $e($r->no_pol); ?></td><td style="width:22%">Reg date</td><td>: <?php echo $regDate ? $tg($regDate) : ''; ?></td></tr>
+                        <tr><td>Type</td><td>: <?php echo $e($r->type); ?></td><td>Mileage</td><td>: <?php echo $e($r->mileage); ?></td></tr></table>
+                </td>
             </tr>
         </table>
         <table class="g" style="margin-top:6px">
@@ -832,7 +859,7 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
             </tr>
             <tr>
                 <td>Spare parts number</td>
-                <td><?php echo $e(implode(', ', array_map(function ($d) { return trim($d->no_part); }, array_slice($r->est_det, 0, 12)))); ?>
+                <td><?php echo $e(implode(', ', array_map(function ($d) { return trim($d->no_part); }, array_slice(array_values(array_filter($r->est_det, function ($d) { return ($d->validasi_jenis ?? 'P') !== 'S'; })), 0, 12)))); ?>
                 </td>
             </tr>
         </table>
@@ -898,21 +925,17 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
                     <?php foreach ($r->op_wo as $o) echo $e($o->operation . ' — ' . $o->type_of_work) . '<br>'; ?></td>
             </tr>
         </table>
-        <div class="ttd">
-            <div>Supervisor / Foreman<span>( ................................ )</span></div>
-            <div>
-                Mekanik<span><?php echo $e(implode(', ', array_filter(array_keys($mek)))) ?: '( ................................ )'; ?></span>
-            </div>
-        </div>
+        <?php $ttd(array("Mechanic's signature &amp; name" => implode(', ', array_filter(array_keys($mek))), 'Supervisor / Manager signature &amp; name' => '')); ?>
         <?php $footer(); ?>
     </div>
 
     <?php } else { // ringkasan
     $jasa = 0; $jam = 0; foreach ($r->op_wo as $o) { $jasa += (float) $o->total_harga; $jam += (float) $o->jumlah; }
-    $part = 0; foreach ($r->est_det as $d) $part += (float) $d->harga_net * (float) $d->jumlah;
+    $estP = array_values(array_filter($r->est_det, function ($d) { return ($d->validasi_jenis ?? 'P') !== 'S'; }));
+    $part = 0; foreach ($estP as $d) $part += (float) $d->harga_net * (float) $d->jumlah;
     $st = Mod_lapservice::$STATUS[$r->status] ?? $r->status; ?>
     <div class="hal">
-        <?php $kop('LAPORAN SERVICE'); $pelanggan(); $kendaraan(false); ?>
+        <?php $kop(); $pelanggan(); $kendaraan('lain'); ?>
         <h4>Riwayat proses</h4>
         <table class="g">
             <tr>
@@ -1001,7 +1024,7 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
                 <th class="r" style="width:13%">Jumlah</th>
             </tr>
             <?php $kel = array(); foreach ($r->part_keluar as $pk) $kel[trim($pk->no_part)] = ($kel[trim($pk->no_part)] ?? 0) + (float) ($pk->jml_keluar ?: $pk->jumlah);
-        $i = 0; foreach ($r->est_det as $d) { ?><tr>
+        $i = 0; foreach ($estP as $d) { ?><tr>
                 <td class="c"><?php echo ++$i; ?></td>
                 <td><?php echo $e($d->no_part); ?></td>
                 <td><?php echo $e($d->nama_part); ?></td>
@@ -1010,7 +1033,7 @@ $operasi = function ($rows, $kolomJam = 'hours') use ($e, $blank) { ?>
                 <td class="r"><?php echo $rp($d->harga_net); ?></td>
                 <td class="r"><?php echo $rp((float) $d->harga_net * (float) $d->jumlah); ?></td>
             </tr><?php } ?>
-            <?php if ( ! $r->est_det) { ?><tr>
+            <?php if ( ! $estP) { ?><tr>
                 <td colspan="7" class="c">Tidak ada estimasi part.</td>
             </tr><?php } ?>
             <tr class="total">

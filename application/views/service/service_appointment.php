@@ -40,17 +40,23 @@
     function siapkan($m) {
         var $c = $m.find('.sa-customer'), $h = $m.find('.sa-riwayat');
         if ($.fn.select2) $c.select2({ dropdownParent: $m, width: '100%', templateResult: function (d) { if (!d.id) return d.text; var x = $(d.element).data('details') || ''; return $('<div class="d-flex justify-content-between"><b></b><span class="text-muted"></span></div>').find('b').text(d.text).end().find('span').text(x).end(); } });
+        if ($.fn.select2) $h.select2({ dropdownParent: $m, width: '100%', placeholder: '— cari kendaraan (no. polisi / VIN / tipe) —', allowClear: true });
         function muat() {
-            var v = $c.val(); $h.html('<option value="">— memuat… —</option>');
-            if (!v) { $h.html('<option value="">— pilih customer dahulu —</option>'); return; }
-            $.getJSON(SITE + 'ServiceAppointment/kendaraan', { customer: v }, function (rows) {
+            var v = $c.val(); $h.html('<option value="">— memuat… —</option>').trigger('change.select2');
+            if (!v) { $h.html('<option value="">— pilih customer dahulu —</option>').trigger('change.select2'); return; }
+            $.getJSON(SITE + 'ServiceAppointment/kendaraan', { customer: v, kecuali: $h.data('kecuali') || 0 }, function (rows) {
                 $h.html('<option value="">' + (rows.length ? '— ' + rows.length + ' kendaraan tercatat —' : '— belum ada riwayat —') + '</option>');
-                rows.forEach(function (r, i) { $h.append($('<option>').val(i).text((r.no_pol || '-') + ' · ' + (r.type || '') + ' · VIN ' + (r.vin || '-')).data('r', r)); });
+                rows.forEach(function (r, i) { $h.append($('<option>').val(i).text((r.no_pol || '-') + ' · ' + (r.type || '') + ' · VIN ' + (r.vin || '-') + (r.terakhir ? ' · servis ' + String(r.terakhir).substr(0, 10).split('-').reverse().join('/') : '')).data('r', r)); });
+                $h.trigger('change.select2');
             });
         }
         $c.on('change', muat); if ($c.val()) muat();
         $h.on('change', function () { var r = $(this).find(':selected').data('r'); if (!r) return; var f = $m.find('form')[0];
-            f.licence_plate.value = r.no_pol || ''; f.vehicle_type.value = r.type || ''; f.vin.value = r.vin || ''; f.engine_no.value = r.engine_no || ''; f.mileage.value = r.mileage || ''; if (r.terakhir) f.last_service_date.value = String(r.terakhir).substr(0, 10); });
+            f.licence_plate.value = r.no_pol || ''; f.vehicle_type.value = r.type || ''; f.vin.value = r.vin || ''; f.engine_no.value = r.engine_no || '';
+            // histori kunjungan terakhir -> service terakhir; km saat ini diisi manual (unit masuk sekarang)
+            f.last_mileage.value = r.mileage || ''; if (r.terakhir) f.last_service_date.value = String(r.terakhir).substr(0, 10);
+            if (r.reg_date) f.reg_date.value = String(r.reg_date).substr(0, 10);
+            if (!f.mileage.value || f.mileage.value === r.mileage) { f.mileage.value = ''; } f.mileage.focus(); });
     }
     function kirim($form, url, $modal) {
         $.post(url, $form.serialize()).done(function (d) {
@@ -98,4 +104,9 @@
         });
     });
 })();
+$(document).on('click', '.cetak-appointment', function () {
+    $.post('<?php echo site_url('ServiceAppointment/cetakModal'); ?>', { id: $(this).data('id') }).done(function (h) {
+        $('#cetak-appointment').remove(); $('body').append(h); $('#cetak-appointment').modal('show');
+    });
+});
 </script>

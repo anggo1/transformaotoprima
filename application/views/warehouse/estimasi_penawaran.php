@@ -148,11 +148,14 @@
                                 </div>
 
 
-                                <div class="form-group row">
-                                    <label for="Nama Konsumen" class="col-sm-2 col-form-label"></label>
-                                    <div class="col-sm-4">
-
+                                <div class="ep-diskon border rounded p-2 my-2" style="background:#f8fafc">
+                                    <div class="d-flex flex-wrap align-items-center" style="gap:.75rem">
+                                        <b><i class="fas fa-percent text-success"></i> Diskon</b>
+                                        <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" name="disc_cus" id="ep-disc-cus" value="Y"><label class="custom-control-label" for="ep-disc-cus">Diskon customer <span class="ep-info-cus small text-muted"></span></label></div>
+                                        <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" name="disc_grp" id="ep-disc-grp" value="Y"><label class="custom-control-label" for="ep-disc-grp">Diskon group part <span class="ep-info-grp small text-muted"></span></label></div>
+                                        <button type="button" class="btn btn-sm btn-success" id="ep-terapkan"><i class="fas fa-sync-alt"></i> Terapkan diskon</button>
                                     </div>
+                                    <div class="small text-muted mt-1">Pilih customer lalu centang diskon yang dipakai (boleh keduanya, dihitung bertingkat). Diskon yang diubah manual pada tabel tidak ditimpa.</div>
                                 </div>
                                 <input type="hidden" name="id_estimasi_penawaran" id="id_estimasi_penawaran"
                                     value="<?php echo $kode_po ?>" class="form-control">
@@ -317,7 +320,7 @@ $(document).ready(function() {
                 "&satuan=" + satuan +
                 "&stok=" + stok +
                 "&harga_baru=" + harga_baru
-        })
+        }).done(function () { if ($('#ep-disc-cus').is(':checked') || $('#ep-disc-grp').is(':checked')) window.epTerapkanDiskon(true); })
         tampilDetail();
         document.getElementById("simpan").hidden = false;
         $('#modal_form').modal('hide');
@@ -360,7 +363,7 @@ function selectPart(id_part, no_part, nama_part, satuan, stok, harga_baru) {
             "&satuan=" + satuan +
             "&stok=" + stok +
             "&harga_baru=" + harga_baru
-    })
+    }).done(function () { if ($('#ep-disc-cus').is(':checked') || $('#ep-disc-grp').is(':checked')) window.epTerapkanDiskon(true); })
 
     tampilDetail(id_estimasi_penawaran);
 
@@ -667,4 +670,30 @@ function stopDiskon() {
 function startPpn() {
     interval = setInterval("Ppn()", 10);
 }
+</script>
+
+<script>
+(function () {
+    var SITE = '<?php echo rtrim(site_url(), '/'); ?>/';
+    function pesan(ok, t) { if (window.Swal) Swal.fire({ position: 'center', icon: ok ? 'success' : 'error', title: t, showConfirmButton: false, timer: 1600 }); else alert(t); }
+    function info() {
+        var c = $('#id_customer').val();
+        $.post(SITE + 'EstimasiPenawaran/infoDiskon', { id_customer: c }, function (o) {
+            if (!o || !o.status) return;
+            $('.ep-info-cus').text(o.cus_ada ? '(part ' + o.cus_part + ' · ' + o.cus_periode + ')' : (c ? '(tidak ada diskon aktif)' : ''));
+            $('#ep-disc-cus').prop('disabled', !o.cus_ada); if (!o.cus_ada) $('#ep-disc-cus').prop('checked', false);
+            $('.ep-info-grp').text('(' + o.grp_aktif + ' group aktif)');
+        }, 'json');
+    }
+    window.epTerapkanDiskon = function (diam) {
+        var c = $('#id_customer').val(), id = $('#id_estimasi_penawaran').val();
+        if (!diam && !$('#ep-disc-cus').is(':checked') && !$('#ep-disc-grp').is(':checked') && !confirm('Tidak ada diskon dipilih. Hapus diskon otomatis pada semua item?')) return;
+        $.post(SITE + 'EstimasiPenawaran/terapkanDiskon', { id_estimasi_penawaran: id, id_customer: c, disc_cus: $('#ep-disc-cus').is(':checked') ? 'Y' : 'N', disc_grp: $('#ep-disc-grp').is(':checked') ? 'Y' : 'N' }, function (o) {
+            if (!diam) pesan(o.status, o.pesan); if (typeof tampilDetail === 'function') tampilDetail();
+        }, 'json');
+    };
+    $(document).on('change', '#id_customer', info);
+    $(document).on('click', '#ep-terapkan', function () { window.epTerapkanDiskon(false); });
+    info();
+})();
 </script>

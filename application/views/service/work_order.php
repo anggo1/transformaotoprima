@@ -281,7 +281,8 @@ show_my_confirm('finishWorkOrder', 'hapusWorkOder', 'Selesaikan Pekerjaan Ini?',
                 'operation': operation,
                 'hours': hours,
                 'type_of_work': type_of_work,
-                'harga': harga
+                'harga': harga,
+                'id_ot': window.woIdOt || 0
             },
             success: function(hasil) {
                 tampilKeterangan();
@@ -295,6 +296,7 @@ show_my_confirm('finishWorkOrder', 'hapusWorkOder', 'Selesaikan Pekerjaan Ini?',
                 hours = document.getElementById('hours').value = '';
                 type_of_work = document.getElementById('type_of_work').value = '';
                 harga = document.getElementById('harga').value = '';
+                window.woIdOt = 0;
                 Swal.fire({
                     position: 'center',
                     icon: 'success',
@@ -482,7 +484,8 @@ show_my_confirm('finishWorkOrder', 'hapusWorkOder', 'Selesaikan Pekerjaan Ini?',
             // Load data for the table's content from an Ajax source
             "ajax": {
                 "url": "<?php echo site_url('WorkOrder/list_operation') ?>",
-                "type": "POST"
+                "type": "POST",
+                "data": function(d) { d.wo_no = $('#wo_no').val(); }
             },
             "columnDefs": [{
                 "targets": [0, 3], //first column / numbering column
@@ -501,6 +504,7 @@ show_my_confirm('finishWorkOrder', 'hapusWorkOder', 'Selesaikan Pekerjaan Ini?',
             document.getElementById('hours').value = hours;
             document.getElementById('type_of_work').value = operation;
             document.getElementById('harga').value = harga;
+            window.woIdOt = data[5] || 0;
             $('#modal-operation').modal('hide');
 
 

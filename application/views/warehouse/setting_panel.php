@@ -17,6 +17,7 @@ $jml = function ($t) { return $this->db->table_exists($t) ? $this->db->count_all
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-supplier" role="tab"><i class="fas fa-truck"></i><span>Supplier</span><b><?php echo nf($jml('tbl_wh_supplier')); ?></b></a>
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-customer" role="tab"><i class="fas fa-user-tie"></i><span>Customer</span><b><?php echo nf($jml('tbl_wh_customer')); ?></b></a>
                         <a class="nav-link" data-toggle="pill" href="#wh-tab-kode-po" role="tab"><i class="fas fa-tags"></i><span>Jenis Pesanan (Kode PO)</span><b><?php echo nf($jml('tbl_wh_kode_po')); ?></b></a>
+                        <a class="nav-link" data-toggle="pill" href="#wh-tab-diskon-group" role="tab"><i class="fas fa-percent"></i><span>Group Diskon Part</span><b><?php echo nf($jml('tbl_wh_disc_group')); ?></b></a>
                     </div>
                     <div class="wh-master__note">
                         <i class="fas fa-info-circle"></i> Data master dipakai bersama oleh seluruh transaksi gudang. Hindari menghapus data yang sudah dipakai transaksi — ubah namanya saja.
@@ -136,7 +137,7 @@ $jml = function ($t) { return $this->db->table_exists($t) ? $this->db->count_all
                         <div class="card-header d-flex align-items-center justify-content-between flex-wrap" style="gap:.5rem">
                             <div>
                                 <h3 class="card-title mb-0"><i class="fas fa-user-tie mr-2 text-primary"></i>Customer</h3>
-                                <div class="small text-muted mt-1">Pelanggan untuk PO Masuk, Estimasi Penawaran, Part Keluar PO dan Surat Jalan.</div>
+                                <div class="small text-muted mt-1">Satu daftar customer untuk seluruh sistem (sama dengan After Sales &rsaquo; <a href="<?php echo site_url('Customer'); ?>">Customer</a>). Dipakai di PO Masuk, Estimasi Penawaran, Part Keluar PO, Surat Jalan dan Work Order.</div>
                             </div>
                             <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#tambah-customer" title="Tambah data"><i class="fas fa-plus mr-1"></i> Tambah</button>
                         </div>
@@ -173,10 +174,19 @@ $jml = function ($t) { return $this->db->table_exists($t) ? $this->db->count_all
                         <div id="modal-kode-po"></div>
                     </div>
                 </div>
+                <div class="tab-pane fade" id="wh-tab-diskon-group" role="tabpanel">
+                    <div class="dg-isi"><div class="text-muted p-3"><i class="fa fa-spinner fa-spin"></i> memuat…</div></div>
+                </div>
             </div>
         </div>
     </div>
 </div>
+<script>
+$(document).on('shown.bs.tab', 'a[href="#wh-tab-diskon-group"]', function () {
+    var $i = $('#wh-tab-diskon-group .dg-isi');
+    if (!$i.data('ok')) { $i.data('ok', 1).load('<?php echo site_url('DiskonGroup/panel'); ?>'); }
+});
+</script>
 <script>
 /* perbaiki lebar kolom DataTables saat tab dibuka */
 $(document).on('shown.bs.tab', '.wh-master__nav a', function () {

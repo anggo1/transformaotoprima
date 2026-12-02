@@ -1,0 +1,51 @@
+TOP ERP - Update v8: Menu, Hak Akses per Level & per User, Wilayah, Customer Tunggal, Diskon Nominal
+=====================================================================================================
+Urutan pemasangan di server (Ubuntu):
+1. Backup database & folder aplikasi.
+2. Pastikan update v7 sudah terpasang (migrasi_v7_aftersales_diskon.sql).
+3. Upload file di bawah ke folder aplikasi (timpa file lama).
+4. Jalankan database/migrasi_v8_akses_customer_diskon.sql (phpMyAdmin > SQL / mysql CLI). Aman dijalankan ulang.
+5. Semua user login ulang (atau tunggu 10 menit) agar menu & wilayah akses terbaru terbaca.
+
+Isi migrasi v8:
+- Menu "Marketing Sales" id 0 -> id baru; hak akses yatim dihapus; 16 submenu tanpa menu induk dinonaktifkan.
+- Tabel baru tbl_akses_user (hak khusus per user), kolom wilayah di level & user.
+- Customer gudang dipindah ke tbl_customer (kode bentrok diberi kode baru CS-0044..), referensi gudang diperbarui,
+  tbl_wh_customer lama disimpan sebagai tbl_wh_customer_lama dan diganti VIEW.
+- Diskon: tipe persen/nominal + wilayah (customer & group), diskon per part di group, tipe diskon di baris estimasi.
+
+File yang diubah / baru (32):
+application/libraries/Akses.php                      (baru)
+application/libraries/Diskon.php
+application/core/MY_Controller.php
+application/controllers/Login.php
+application/controllers/Userlevel.php
+application/controllers/User.php
+application/controllers/Menu.php
+application/controllers/Submenu.php
+application/controllers/DiskonCustomer.php
+application/controllers/DiskonGroup.php
+application/controllers/EstimasiPenawaran.php
+application/controllers/Settingwh.php
+application/controllers/ImportBarang.php
+application/models/Mod_settingwh.php
+application/models/Mod_estimasi_penawaran.php
+application/models/service/Mod_estimasi_penawaran_service.php
+application/views/templates/menu.php
+application/views/admin/user_level.php
+application/views/admin/user_data.php
+application/views/admin/menu_data.php
+application/views/service/diskon_customer.php
+application/views/service/estimasi_work_order.php
+application/views/service/detail_estimasi_penawaran.php
+application/views/service/report_service/cetak_dokumen.php
+application/views/warehouse/diskon_group.php
+application/views/warehouse/setting_panel.php
+application/views/warehouse/estimasi_penawaran.php
+application/views/warehouse/detail_estimasi_penawaran.php
+application/views/warehouse/modals/modal_cetak_estimasi_penawaran_internal.php
+application/views/warehouse/impor/index.php
+assets/js/top-akses.js                               (baru)
+database/migrasi_v8_akses_customer_diskon.sql        (baru)
+
+Catatan: file views/admin/submenu_data.php, view_akses_menu.php, view_akses_submenu.php tidak dipakai lagi (boleh dibiarkan).

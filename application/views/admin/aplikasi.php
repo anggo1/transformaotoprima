@@ -1,668 +1,184 @@
-<!-- Main content -->
-<section class="content">
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-8">
-                <div class="card">
-                    <div class="card-header bg-light card-blue card-outline">
-                        <h3 class="card-title"><i class="fa fa-list text-blue"></i> Data Aplikasi</h3>
-                        <div class="text-right">
-                            <a href="<?php echo base_url("aplikasi/export"); ?>" type="button"
-                                class="btn btn-sm btn-outline-info" title="Download" target="_blank"><i
-                                    class="fas fa-download"></i> Download1</a>
-                            <a href="<?=base_url('aplikasi/download');?>" type="button"
-                                class="btn btn-sm btn-outline-info" title="Download" target="_blank"><i
-                                    class="fas fa-download"></i> Download</a>
-                            <a href="<?=base_url('backup/backupdb');?>" type="button"
-                                class="btn btn-sm btn-outline-warning" title="Backup"><i class="fas fa-hdd"></i> Backup
-                                Database</a>
-                        </div>
-                    </div>
-                    <!-- /.card-header -->
-                    <div class="card-body">
-                        <table id="tabelsubmenu" class="table table-bordered table-striped table-hover">
-                            <thead>
-                                <tr class="bg-info">
-                                    <th>Nama Owner</th>
-                                    <th>Alamat</th>
-                                    <th>No Telp</th>
-                                    <th>Title</th>
-                                    <th>Nama Aplikasi</th>
-                                    <th>Copy Right</th>
-                                    <th>Versi</th>
-                                    <th>Tahun</th>
-                                    <th>Status</th>
-                                    <th>Logo</th>
-                                    <th>Footer</th>
-                                    <th>Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                            </tbody>
-                        </table>
-                    </div>
-                    <!-- /.card-body -->
-                </div>
-                <!-- /.card -->
-            </div>
-
-            <div class="col-lg-4">
-                <div class="card ">
-                    <div class="modal-content">
-                        <div class="card-header card-blue card-outline">
-                            <h3 class="card-title"><i class="ion-ios-cog-outline ion-lg text-blue"></i> &nbsp; Data Cabang
-                            </h3>
-                            <div class="text-right">
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-toggle="modal"
-                                    data-target="#tambah-pool" title="Add Data"><i class="fas fa-plus"></i>
-                                    Add</button>
-                            </div>
-                        </div>
-                        <div class="col-12 ">
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-hover nowrap" id="list-pool">
-                                    <thead>
-                                        <tr>
-                                            <th>No</th>
-                                            <th>Kode</th>
-                                            <th>Nama</th>
-                                            <th>Wilayah</th>
-                                            <th>Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="data-pool">
-                                    </tbody>
-                                    <tfoot></tfoot>
-                                </table>
-                            </div>
-                        </div>
-                        <div id="modal-pool"></div>
-                    </div>
-                </div>
-            </div>
-            <!-- /.col -->
-        </div>
-        <!-- /.row -->
-    </div>
-    <!-- /.container-fluid -->
-</section>
-<?php 
-show_my_confirm('hapusPool', 'hapus-pool', 'Hapus Data Ini?', 'Ya, Hapus Data Ini', 'Batal Hapus data');
+<?php defined('BASEPATH') OR exit('No direct script access allowed');
+/* Pengaturan Aplikasi & Perusahaan per lokasi: identitas, logo, footer cetakan, data cabang */
+$e = function ($s) { return html_escape((string) $s); };
+$img = function ($f, $def) { return base_url('assets/foto/logo/' . (trim((string) $f) !== '' ? rawurlencode($f) : $def)); };
+$daftar = isset($daftar) ? $daftar : array();
 ?>
-
-
-
-
-
-
-
-<script type="text/javascript">
-    window.onload = function() {
-        showPl();
-    }
-    function refresh() {
-        MyTable = $('#list-laporan,#list-kategori,#list-pk,#list-kelas').DataTable();
-    }
-  function showPl() {
-        $.get('<?php echo base_url('Aplikasi/showPl'); ?>', function(data) {
-            tablePool.destroy();
-            $('#data-pool').html(data);
-            refresh();
-        });
-    }
-    $('#form-tambah-pool').submit(function(e) {
-        var data = $(this).serialize();
-
-        $.ajax({
-                method: 'POST',
-                url: '<?php echo base_url('Aplikasi/prosesTpool'); ?>',
-                data: data
-            })
-            .done(function(data) {
-                var out = jQuery.parseJSON(data);
-
-                showPl();
-                if (out.status == 'form') {
-                    $('.form-msg').html(out.msg);
-                    effect_msg_form();
-                } else {
-                    document.getElementById("form-tambah-pool").reset();
-                    $('#tambah-pool').modal('hide');
-                    $('.msg').html(out.msg);
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'success',
-                        title: out.msg,
-                        showConfirmButton: false,
-                        timer: 1500
-                    })
-                }
-            })
-
-        e.preventDefault();
-    });
-
-    $(document).on("click", ".update-dataPool", function() {
-        var id = $(this).attr("data-id");
-
-        $.ajax({
-                method: "POST",
-                url: "<?php echo base_url('Aplikasi/updatePool'); ?>",
-                data: "id=" + id
-            })
-            .done(function(data) {
-                $('#modal-pool').html(data);
-                $('#update-pool').modal('show');
-            })
-    })
-    $(document).on('submit', '#form-update-pool', function(e) {
-        var data = $(this).serialize();
-
-        $.ajax({
-                method: 'POST',
-                url: '<?php echo base_url('Aplikasi/prosesUpool'); ?>',
-                data: data
-            })
-            .done(function(data) {
-                var out = jQuery.parseJSON(data);
-
-                showPl();
-                if (out.status == 'form') {
-                    $('.form-msg').html(out.msg);
-                    effect_msg_form();
-                } else {
-                    document.getElementById("form-update-pool").reset();
-                    $('#update-pool').modal('hide');
-                    $('.msg').html(out.msg);
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'success',
-                        title: out.msg,
-                        showConfirmButton: false,
-                        timer: 1500
-                    })
-                }
-            })
-
-        e.preventDefault();
-    });
-
-    $('#tambah-pool').on('hidden.bs.modal', function() {
-        $('.form-msg').html('');
-    })
-
-    $('#update-pool').on('hidden.bs.modal', function() {
-        $('.form-msg').html('');
-    })
-    $(document).on("click", ".delete-pool", function() {
-        id_pool = $(this).attr("data-id");
-    })
-    $(document).on("click", ".hapus-pool", function() {
-        var id = id_pool;
-
-        $.ajax({
-                method: "POST",
-                url: "<?php echo base_url('Aplikasi/deletePool'); ?>",
-                data: "id=" + id
-            })
-
-            .done(function(data) {
-                var out = jQuery.parseJSON(data);
-                showPl();
-                $('.msg').html(out.msg);
-                $('#hapusPool').modal('hide');
-                if (out.status != 'form') {
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'error',
-                        title: out.msg,
-                        showConfirmButton: false,
-                        timer: 1500
-                    })
-                }
-            })
-    })
-//** end pool */
-
-var save_method; //for save method string
-var table;
-
-$(document).ready(function() {
-
-    //datatables
-    table = $("#tabelsubmenu").DataTable({
-        "responsive": true,
-        "autoWidth": false,
-        "language": {
-            "sEmptyTable": "Data Aplikasi Belum Ada"
-        },
-        "processing": true, //Feature control the processing indicator.
-        "serverSide": true, //Feature control DataTables' server-side processing mode.
-        "order": [], //Initial no order.
-
-        // Load data for the table's content from an Ajax source
-        "ajax": {
-            "url": "<?php echo site_url('aplikasi/ajax_list')?>",
-            "type": "POST"
-        },
-        //Set column definition initialisation properties.
-        "columnDefs": [{
-                "targets": [-1], //last column
-                "render": function(data, type, row) {
-
-                    return "<a class=\"btn btn-xs btn-outline-primary\" href=\"javascript:void(0)\" title=\"Edit\" onclick=\"edit_aplikasi(" +
-                        row[11] + ")\"><i class=\"fas fa-edit\"></i></a>";
-
-                },
-
-                "orderable": false, //set not orderable
-            },
-            {
-                "targets": [9,10],
-                "render": function(data, type, row) {
-                    if (row[9] != null && row[10] != null) {
-                        return "<img class=\"myImgx\"  src='<?php echo base_url("assets/foto/logo/");?>" +
-                            row[9] + "' width=\"100px\" height=\"100px\"><img class=\"myImgx\"  src='<?php echo base_url("assets/foto/logo/");?>" +
-                            row[10] + "' width=\"100px\" height=\"100px\">";
-                            
-                    } else {
-                        return "<img class=\"myImgx\"  src='<?php echo base_url("assets/foto/logo/Logo.png");?>' width=\"100px\" height=\"100px\">";
-                    }
-                }
-            },
-        ],
-    });
-
-    //set input/textarea/select event when change value, remove class error and remove text help block 
-    $("input").change(function() {
-        $(this).parent().parent().removeClass('has-error');
-        $(this).next().empty();
-        $(this).removeClass('is-invalid');
-    });
-    $("textarea").change(function() {
-        $(this).parent().parent().removeClass('has-error');
-        $(this).next().empty();
-        $(this).removeClass('is-invalid');
-    });
-    $("select").change(function() {
-        $(this).parent().parent().removeClass('has-error');
-        $(this).next().empty();
-        $(this).removeClass('is-invalid');
-    });
-
-});
-
-function reload_table() {
-    table.ajax.reload(null, false); //reload datatable ajax 
-}
-
-const Toast = Swal.mixin({
-    toast: true,
-    position: 'top-end',
-    showConfirmButton: false,
-    timer: 3000
-});
-
-
-
-function edit_aplikasi(id) {
-    save_method = 'update';
-    $('#form')[0].reset(); // reset form on modals
-    $('.form-group').removeClass('has-error'); // clear error class
-    $('.help-block').empty(); // clear error string
-
-    //Ajax Load data from ajax
-    $.ajax({
-        url: "<?php echo site_url('aplikasi/edit_aplikasi')?>/" + id,
-        type: "GET",
-        dataType: "JSON",
-        success: function(data) {
-
-            $('[name="id"]').val(data.id);
-            $('[name="nama_owner"]').val(data.nama_owner);
-            $('[name="alamat"]').val(data.alamat);
-            $('[name="kota"]').val(data.kota);
-            $('[name="kode_pos"]').val(data.kode_pos);
-            $('[name="tlp"]').val(data.tlp);
-            $('[name="title"]').val(data.title);
-            $('[name="nama_aplikasi"]').val(data.nama_aplikasi);
-            $('[name="copy_right"]').val(data.copy_right);
-            $('[name="tahun"]').val(data.tahun);
-            $('[name="versi"]').val(data.versi);
-            $('[name="npwp"]').val(data.npwp);
-            $('[name="status"]').val(data.status);
-            if (data.logo == null) {
-                var image = "<?php echo base_url('assets/foto/logo/Logo.png')?>";
-                $("#v_image").attr("src", image);
-            } else {
-                var image = "<?php echo base_url('assets/foto/logo/')?>";
-                $("#v_image").attr("src", image + data.logo);
-            }
-            if (data.footer == null) {
-                var image = "<?php echo base_url('assets/foto/logo/Footer.png')?>";
-                $("#v_footer").attr("src", image);
-            } else {
-                var image = "<?php echo base_url('assets/foto/logo/')?>";
-                $("#v_footer").attr("src", image + data.footer);
-            }
-            $('#modal_form').modal('show'); // show bootstrap modal when complete loaded
-            $('.modal-title').text('Edit Aplikasi'); // Set title to Bootstrap modal title
-
-        },
-        error: function(jqXHR, textStatus, errorThrown) {
-            alert('Error get data from ajax');
-        }
-    });
-}
-
-function save() {
-    $('#btnSave').text('saving...'); //change button text
-    $('#btnSave').attr('disabled', true); //set button disable 
-    var url = "<?php echo site_url('aplikasi/update')?>";
-    var formdata = new FormData($('#form')[0]);
-    // ajax adding data to database
-    $.ajax({
-        url: url,
-        type: "POST",
-        data: formdata,
-        dataType: "JSON",
-        cache: false,
-        contentType: false,
-        processData: false,
-        success: function(data) {
-
-            if (data.status) //if success close modal and reload ajax table
-            {
-                $('#modal_form').modal('hide');
-                reload_table();
-                Toast.fire({
-                    icon: 'success',
-                    title: 'Success!!.'
-                });
-            } else {
-                for (var i = 0; i < data.inputerror.length; i++) {
-                    $('[name="' + data.inputerror[i] + '"]').addClass('is-invalid');
-                    $('[name="' + data.inputerror[i] + '"]').next().text(data.error_string[i]).addClass(
-                        'invalid-feedback');
-                }
-            }
-            $('#btnSave').text('save'); //change button text
-            $('#btnSave').attr('disabled', false); //set button enable 
-
-
-        },
-        error: function(jqXHR, textStatus, errorThrown) {
-            alert('Error adding / update data');
-            $('#btnSave').text('save'); //change button text
-            $('#btnSave').attr('disabled', false); //set button enable 
-
-        }
-    });
-}
-var loadFile = function(event) {
-    var image = document.getElementById('v_image');
-    image.src = URL.createObjectURL(event.target.files[0]);
-    
-};
-var loadFooter = function(event) {
-    var footer = document.getElementById('v_footer');
-    footer.src = URL.createObjectURL(event.target.files[0]);
-};
-
-/** Start Pool */
-
-var tablePool = $('#list-pool').DataTable();
-
-$('#form-tambah-pool').submit(function(e) {
-        var data = $(this).serialize();
-
-        $.ajax({
-                method: 'POST',
-                url: '<?php echo base_url('Aplikasi/prosesTpool'); ?>',
-                data: data
-            })
-            .done(function(data) {
-                var out = jQuery.parseJSON(data);
-
-                showPl();
-                if (out.status == 'form') {
-                    $('.form-msg').html(out.msg);
-                    effect_msg_form();
-                } else {
-                    document.getElementById("form-tambah-pool").reset();
-                    $('#tambah-pool').modal('hide');
-                    $('.msg').html(out.msg);
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'success',
-                        title: out.msg,
-                        showConfirmButton: false,
-                        timer: 1500
-                    })
-                }
-            })
-
-        e.preventDefault();
-    });
-
-    $(document).on("click", ".update-dataPool", function() {
-        var id = $(this).attr("data-id");
-
-        $.ajax({
-                method: "POST",
-                url: "<?php echo base_url('Aplikasi/updatePool'); ?>",
-                data: "id=" + id
-            })
-            .done(function(data) {
-                $('#modal-pool').html(data);
-                $('#update-pool').modal('show');
-            })
-    })
-    $(document).on('submit', '#form-update-pool', function(e) {
-        var data = $(this).serialize();
-
-        $.ajax({
-                method: 'POST',
-                url: '<?php echo base_url('Aplikasi/prosesUpool'); ?>',
-                data: data
-            })
-            .done(function(data) {
-                var out = jQuery.parseJSON(data);
-
-                showPl();
-                if (out.status == 'form') {
-                    $('.form-msg').html(out.msg);
-                    effect_msg_form();
-                } else {
-                    document.getElementById("form-update-pool").reset();
-                    $('#update-pool').modal('hide');
-                    $('.msg').html(out.msg);
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'success',
-                        title: out.msg,
-                        showConfirmButton: false,
-                        timer: 1500
-                    })
-                }
-            })
-
-        e.preventDefault();
-    });
-
-    $('#tambah-pool').on('hidden.bs.modal', function() {
-        $('.form-msg').html('');
-    })
-
-    $('#update-pool').on('hidden.bs.modal', function() {
-        $('.form-msg').html('');
-    })
-    $(document).on("click", ".delete-pool", function() {
-        id_pool = $(this).attr("data-id");
-    })
-    $(document).on("click", ".hapus-pool", function() {
-        var id = id_pool;
-
-        $.ajax({
-                method: "POST",
-                url: "<?php echo base_url('Aplikasi/deletePool'); ?>",
-                data: "id=" + id
-            })
-
-            .done(function(data) {
-                var out = jQuery.parseJSON(data);
-                showPl();
-                $('.msg').html(out.msg);
-                $('#hapusPool').modal('hide');
-                if (out.status != 'form') {
-                    Swal.fire({
-                        position: 'top-end',
-                        icon: 'error',
-                        title: out.msg,
-                        showConfirmButton: false,
-                        timer: 1500
-                    })
-                }
-            })
-    })
-//** end pool */
-
-</script>
-
-
-
-<!-- Bootstrap modal -->
-<div class="modal fade" id="modal_form" role="dialog">
-    <div class="modal-dialog">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <h3 class="modal-title">Person Form</h3>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-
-            </div>
-            <div class="modal-body form">
-                <form action="#" id="form" class="form-horizontal" enctype="multipart/form-data">
-                    <input type="hidden" value="" name="id" />
-                    <div class="card-body">
-                        <div class="form-group row ">
-                            <label for="nama_aplikasi" class="col-sm-3 col-form-label">Nama Aplikasi</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="nama_aplikasi" id="nama_aplikasi"
-                                    placeholder="Nama Aplikasi">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="nama_owner" class="col-sm-3 col-form-label">Nama Owner</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="nama_owner" id="nama_owner"
-                                    placeholder="Nama Owner">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="alamat" class="col-sm-3 col-form-label">Alamat</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="alamat" id="alamat" placeholder="Alamat">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="alamat" class="col-sm-3 col-form-label">Kota</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="kota" id="kota" placeholder="Kota">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="alamat" class="col-sm-3 col-form-label">Kode Pos</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="kode_pos" id="kode_pos" placeholder="Kode Pos">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="tlp" class="col-sm-3 col-form-label">No Telp</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="tlp" id="tlp" placeholder="Telpone">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="title" class="col-sm-3 col-form-label">Title</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="title" id="title" placeholder="Title">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="versi" class="col-sm-3 col-form-label">Versi</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="versi" id="versi" placeholder="Title">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="copy_right" class="col-sm-3 col-form-label">Copy Right</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="copy_right" id="copy_right"
-                                    placeholder="Copy Right">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-
-                        <div class="form-group row ">
-                            <label for="tahun" class="col-sm-3 col-form-label">Tahun</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="tahun" id="tahun"
-                                    placeholder="Nama Aplikasi">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-
-                        <div class="form-group row ">
-                            <label for="tahun" class="col-sm-3 col-form-label">NPWP</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="npwp" id="npwp" placeholder="NPWP">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        
-                        <div class="form-group row ">
-                            <label for="tahun" class="col-sm-3 col-form-label">Status</label>
-                            <div class="col-sm-9 kosong">
-                                <input type="text" class="form-control" name="status" id="status" placeholder="Status Office">
-                                <span class="help-block"></span>
-                            </div>
-                        </div>
-                        <div class="form-group row ">
-                            <label for="logo" class="col-sm-3 col-form-label">Logo</label>
-                            <div class="col-sm-9 kosong">
-                                <img id="v_image" width="100px" height="100px">
-                                <input type="file" class="form-control btn-file" onchange="loadFile(event)"
-                                    name="imagefile" id="imagefile" placeholder="Image" value="UPLOAD">
-                            </div>
-                        </div>
-                        
-                        <div class="form-group row ">
-                            <label for="footer" class="col-sm-3 col-form-label">Image Footer</label>
-                            <div class="col-sm-9 kosong">
-                                <img id="v_footer" width="100%" height="100px">
-                                <input type="file" class="form-control btn-file" onchange="loadFooter(event)"
-                                    name="imagefooter" id="imagefooter" placeholder="Image" value="UPLOAD">
-                            </div>
+<style>
+.ap-head { background: linear-gradient(135deg, #0f172a, #1e3a5f); color: #fff; border-radius: .75rem; padding: 1.1rem 1.3rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.ap-head h4 { margin: 0; font-weight: 700; } .ap-head p { margin: .15rem 0 0; opacity: .75; font-size: 13px; }
+.ap-head .btn { border-radius: .5rem; }
+.ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1rem; }
+.ap-card { background: #fff; border-radius: .75rem; box-shadow: 0 1px 3px rgba(15,23,42,.08), 0 8px 24px -16px rgba(15,23,42,.25); overflow: hidden; display: flex; flex-direction: column; }
+.ap-card__top { display: flex; gap: .85rem; padding: 1rem 1rem .6rem; align-items: center; }
+.ap-logo { width: 62px; height: 62px; border-radius: .6rem; border: 1px solid #e2e8f0; object-fit: contain; background: #f8fafc; padding: 4px; flex: 0 0 auto; }
+.ap-card__top h5 { margin: 0; font-size: 15px; font-weight: 700; }
+.ap-lok { display: inline-block; font-size: 11px; font-weight: 600; background: #e0f2fe; color: #0369a1; border-radius: 99px; padding: .1rem .55rem; margin-bottom: .2rem; }
+.ap-status { font-size: 12px; color: #64748b; }
+.ap-info { padding: 0 1rem .75rem; font-size: 12.5px; display: grid; grid-template-columns: 18px 1fr; gap: .3rem .5rem; color: #334155; }
+.ap-info i { color: #94a3b8; margin-top: 3px; }
+.ap-foot { margin: 0 1rem; border: 1px dashed #cbd5e1; border-radius: .5rem; background: #f8fafc; padding: .4rem; text-align: center; }
+.ap-foot img { max-width: 100%; max-height: 70px; object-fit: contain; }
+.ap-foot small { display: block; color: #94a3b8; font-size: 11px; }
+.ap-card__aksi { margin-top: auto; padding: .75rem 1rem; display: flex; gap: .4rem; justify-content: flex-end; border-top: 1px solid #f1f5f9; }
+.ap-up { border: 2px dashed #cbd5e1; border-radius: .6rem; padding: .6rem; text-align: center; background: #f8fafc; cursor: pointer; position: relative; transition: border-color .15s; }
+.ap-up:hover { border-color: #0e7c86; }
+.ap-up img { max-width: 100%; max-height: 110px; object-fit: contain; display: block; margin: 0 auto .35rem; }
+.ap-up input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+#modal_form .nav-tabs .nav-link { font-size: 13px; }
+</style>
+<section class="content"><div class="container-fluid">
+    <div class="ap-head">
+        <div class="mr-auto">
+            <h4><i class="fas fa-building mr-2"></i>Perusahaan &amp; Aplikasi</h4>
+            <p>Identitas tiap lokasi dipakai di kop & footer semua cetakan sesuai lokasi pengguna.</p>
+        </div>
+        <a href="<?php echo base_url('backup/backupdb'); ?>" class="btn btn-sm btn-warning no-modal"><i class="fas fa-hdd mr-1"></i> Backup database</a>
+    </div>
+
+    <div class="row">
+        <div class="col-xl-8">
+            <div class="ap-grid mb-3">
+                <?php foreach ($daftar as $a) { ?>
+                <div class="ap-card">
+                    <div class="ap-card__top">
+                        <img class="ap-logo" src="<?php echo $img($a->logo, 'Logo.png'); ?>" alt="logo" onerror="this.src='<?php echo base_url('assets/foto/logo/Logo.png'); ?>'">
+                        <div class="min-w-0">
+                            <span class="ap-lok"><i class="fas fa-map-marker-alt mr-1"></i><?php echo $e($a->lokasi ?: '-'); ?></span>
+                            <h5 class="text-truncate"><?php echo $e($a->nama_owner); ?></h5>
+                            <div class="ap-status"><?php echo $e($a->status); ?></div>
                         </div>
                     </div>
-                </form>
+                    <div class="ap-info">
+                        <i class="fas fa-map-pin"></i><span><?php echo $e(trim($a->alamat . ', ' . $a->kota . ' ' . $a->kode_pos, ', ')); ?></span>
+                        <i class="fas fa-phone"></i><span><?php echo $e($a->tlp ?: '-'); ?></span>
+                        <i class="fas fa-receipt"></i><span>NPWP <?php echo $e($a->npwp ?: '-'); ?></span>
+                        <i class="fas fa-desktop"></i><span><?php echo $e($a->nama_aplikasi); ?> · v<?php echo $e($a->versi); ?> · <?php echo $e($a->title); ?></span>
+                    </div>
+                    <div class="ap-foot">
+                        <?php if (trim((string) $a->footer) !== '') { ?><img src="<?php echo $img($a->footer, 'Footer.png'); ?>" alt="footer" onerror="this.replaceWith(document.createTextNode('File footer tidak ditemukan'))"><small>Footer cetakan</small>
+                        <?php } else { ?><small class="py-3"><i class="fas fa-image fa-lg d-block mb-1"></i>Belum ada footer cetakan</small><?php } ?>
+                    </div>
+                    <div class="ap-card__aksi">
+                        <button type="button" class="btn btn-sm btn-primary" onclick="edit_aplikasi(<?php echo (int) $a->id; ?>)"><i class="fas fa-edit mr-1"></i> Ubah</button>
+                    </div>
+                </div>
+                <?php } if ( ! $daftar) { ?><div class="text-muted">Belum ada data aplikasi.</div><?php } ?>
             </div>
-            <div class="modal-footer">
-                <button type="button" id="btnSave" onclick="save()" class="btn btn-primary">Save</button>
-                <button type="button" class="btn btn-danger" data-dismiss="modal">Cancel</button>
+        </div>
+        <div class="col-xl-4">
+            <div class="card">
+                <div class="card-header d-flex align-items-center">
+                    <h3 class="card-title mr-auto"><i class="fas fa-code-branch text-primary mr-1"></i> Data Cabang</h3>
+                    <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#tambah-pool"><i class="fas fa-plus mr-1"></i> Tambah</button>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0" id="list-pool">
+                        <thead><tr><th>No</th><th>Kode</th><th>Nama</th><th>Wilayah</th><th>Aksi</th></tr></thead>
+                        <tbody id="data-pool"><tr><td colspan="5" class="text-muted text-center py-3">memuat…</td></tr></tbody>
+                    </table>
+                </div>
+                <div id="modal-pool"></div>
             </div>
-        </div><!-- /.modal-content -->
-    </div><!-- /.modal-dialog -->
-</div><!-- /.modal -->
-<!-- End Bootstrap modal -->
+        </div>
+    </div>
+</div></section>
+<?php show_my_confirm('hapusPool', 'hapus-pool', 'Hapus Data Ini?', 'Ya, Hapus Data Ini', 'Batal Hapus data'); ?>
+
+<div class="modal fade" id="modal_form" role="dialog"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title"><i class="fas fa-building text-primary mr-1"></i> Ubah data perusahaan <small class="text-muted ap-judul-lok"></small></h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+    <div class="modal-body">
+        <form action="#" id="form" enctype="multipart/form-data" autocomplete="off">
+            <input type="hidden" name="id" value="">
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#ap-t1"><i class="fas fa-id-card mr-1"></i> Identitas</a></li>
+                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#ap-t2"><i class="fas fa-map-marker-alt mr-1"></i> Alamat &amp; kontak</a></li>
+                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#ap-t3"><i class="fas fa-desktop mr-1"></i> Aplikasi</a></li>
+                <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#ap-t4"><i class="fas fa-images mr-1"></i> Logo &amp; footer</a></li>
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="ap-t1">
+                    <div class="form-group"><label>Nama perusahaan <span class="text-danger">*</span></label><input name="nama_owner" class="form-control"><span class="help-block"></span></div>
+                    <div class="form-group"><label>Status / tagline <small class="text-muted">(tampil di kop cetakan, kata Truck &amp; Bus otomatis merah)</small></label><input name="status" class="form-control" placeholder="Authorized Dealer of Mercedes-Benz Truck and Bus in Indonesia"><span class="help-block"></span></div>
+                    <div class="form-group mb-0"><label>NPWP</label><input name="npwp" class="form-control"><span class="help-block"></span></div>
+                </div>
+                <div class="tab-pane fade" id="ap-t2">
+                    <div class="form-group"><label>Alamat <span class="text-danger">*</span></label><input name="alamat" class="form-control"><span class="help-block"></span></div>
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label>Kota</label><input name="kota" class="form-control"><span class="help-block"></span></div>
+                        <div class="form-group col-md-6"><label>Kode pos</label><input name="kode_pos" class="form-control"><span class="help-block"></span></div>
+                    </div>
+                    <div class="form-group mb-0"><label>No. telp <span class="text-danger">*</span></label><input name="tlp" class="form-control"><span class="help-block"></span></div>
+                </div>
+                <div class="tab-pane fade" id="ap-t3">
+                    <div class="form-row">
+                        <div class="form-group col-md-6"><label>Nama aplikasi <span class="text-danger">*</span></label><input name="nama_aplikasi" class="form-control"><span class="help-block"></span></div>
+                        <div class="form-group col-md-6"><label>Title (tab browser) <span class="text-danger">*</span></label><input name="title" class="form-control"><span class="help-block"></span></div>
+                        <div class="form-group col-md-4"><label>Versi</label><input name="versi" class="form-control"><span class="help-block"></span></div>
+                        <div class="form-group col-md-4"><label>Tahun <span class="text-danger">*</span></label><input name="tahun" class="form-control"><span class="help-block"></span></div>
+                        <div class="form-group col-md-4"><label>Copy right <span class="text-danger">*</span></label><input name="copy_right" class="form-control"><span class="help-block"></span></div>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="ap-t4">
+                    <div class="form-row">
+                        <div class="form-group col-md-4"><label>Logo</label>
+                            <div class="ap-up"><img id="v_image" alt=""><small class="text-muted">Klik / seret gambar ke sini<br>JPG / PNG, maks. 2 MB</small>
+                                <input type="file" name="imagefile" id="imagefile" accept=".jpg,.jpeg,.png" onchange="loadFile(event)"></div></div>
+                        <div class="form-group col-md-8"><label>Footer cetakan</label>
+                            <div class="ap-up"><img id="v_footer" alt=""><small class="text-muted">Klik / seret gambar ke sini · JPG / PNG, maks. 3 MB<br>Disarankan lebar ±2.400 px, tinggi ±150–250 px</small>
+                                <input type="file" name="imagefooter" id="imagefooter" accept=".jpg,.jpeg,.png" onchange="loadFooter(event)"></div>
+                            <div class="custom-control custom-checkbox mt-2"><input type="checkbox" class="custom-control-input" id="hapus_footer" name="hapus_footer" value="Y"><label class="custom-control-label" for="hapus_footer">Tanpa footer (hapus gambar footer)</label></div>
+                            <small class="text-muted d-block mt-1">Footer dipakai otomatis di semua cetakan yang memiliki footer (Pre Order, Work Order, Quotation, Job Time, Workshop Report, Part Order, dokumen gudang) sesuai lokasi.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button><button type="button" id="btnSave" onclick="save()" class="btn btn-primary"><i class="fas fa-save mr-1"></i> Simpan</button></div>
+</div></div></div>
+
+<script>
+var BASE_LOGO = '<?php echo base_url('assets/foto/logo/'); ?>';
+function pesanAp(ok, t) { if (window.Swal) Swal.fire({ position: 'center', icon: ok ? 'success' : 'error', title: t, showConfirmButton: !ok, timer: ok ? 1400 : undefined }); else alert(t); }
+function edit_aplikasi(id) {
+    var f = $('#form')[0]; f.reset();
+    $('#form .is-invalid').removeClass('is-invalid'); $('#form .help-block').text('');
+    $('#modal_form .nav-tabs a:first').tab('show');
+    $.getJSON('<?php echo site_url('aplikasi/edit_aplikasi'); ?>/' + id, function (d) {
+        ['id', 'nama_owner', 'alamat', 'kota', 'kode_pos', 'tlp', 'title', 'nama_aplikasi', 'copy_right', 'versi', 'tahun', 'npwp', 'status'].forEach(function (k) { $('[name="' + k + '"]', f).val(d[k]); });
+        $('.ap-judul-lok').text(d.lokasi ? '· ' + d.lokasi : '');
+        $('#v_image').attr('src', BASE_LOGO + (d.logo || 'Logo.png'));
+        $('#v_footer').attr('src', d.footer ? BASE_LOGO + d.footer : '').toggle(!!d.footer);
+        $('#modal_form').modal('show');
+    });
+}
+function save() {
+    var $b = $('#btnSave').prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menyimpan…');
+    $.ajax({ url: '<?php echo site_url('aplikasi/update'); ?>', type: 'POST', data: new FormData($('#form')[0]), dataType: 'JSON', cache: false, contentType: false, processData: false })
+        .done(function (d) {
+            if (d.status) { $('#modal_form').modal('hide'); pesanAp(true, 'Data tersimpan'); setTimeout(function () { location.reload(); }, 900); return; }
+            if (d.pesan) pesanAp(false, d.pesan);
+            (d.inputerror || []).forEach(function (n, i) { var $i = $('[name="' + n + '"]').addClass('is-invalid'); $i.next('.help-block').text(d.error_string[i]).addClass('invalid-feedback'); $('#modal_form a[href="#' + $i.closest('.tab-pane').attr('id') + '"]').tab('show'); });
+        })
+        .fail(function () { pesanAp(false, 'Gagal menyimpan data'); })
+        .always(function () { $b.prop('disabled', false).html('<i class="fas fa-save mr-1"></i> Simpan'); });
+}
+var loadFile = function (ev) { if (ev.target.files[0]) $('#v_image').attr('src', URL.createObjectURL(ev.target.files[0])).show(); };
+var loadFooter = function (ev) { if (ev.target.files[0]) { $('#v_footer').attr('src', URL.createObjectURL(ev.target.files[0])).show(); $('#hapus_footer').prop('checked', false); } };
+$(document).on('input change', '#form input', function () { $(this).removeClass('is-invalid').next('.help-block').text(''); });
+
+/* ---- Data cabang (pool) ---- */
+function showPl() { $.get('<?php echo site_url('Aplikasi/showPl'); ?>', function (h) { $('#data-pool').html(h); }); }
+function hasilPool(data, $modal, form) {
+    var out = typeof data === 'object' ? data : JSON.parse(data); showPl();
+    if (out.status == 'form') { $('.form-msg').html(out.msg); return; }
+    if (form) form.reset(); $modal.modal('hide'); pesanAp(true, $('<div>').html(out.msg).text() || 'Tersimpan');
+}
+$(document).on('submit', '#form-tambah-pool', function (e) { e.preventDefault(); var f = this; $.post('<?php echo site_url('Aplikasi/prosesTpool'); ?>', $(f).serialize(), function (d) { hasilPool(d, $('#tambah-pool'), f); }); });
+$(document).on('click', '.update-dataPool', function () { $.post('<?php echo site_url('Aplikasi/updatePool'); ?>', { id: $(this).data('id') }, function (h) { $('#modal-pool').html(h); $('#update-pool').modal('show'); }); });
+$(document).on('submit', '#form-update-pool', function (e) { e.preventDefault(); var f = this; $.post('<?php echo site_url('Aplikasi/prosesUpool'); ?>', $(f).serialize(), function (d) { hasilPool(d, $('#update-pool'), f); }); });
+var id_pool; $(document).on('click', '.delete-pool', function () { id_pool = $(this).data('id'); });
+$(document).on('click', '.hapus-pool', function () { $.post('<?php echo site_url('Aplikasi/deletePool'); ?>', { id: id_pool }, function (d) { hasilPool(d, $('#hapusPool')); }); });
+$(showPl);
+</script>

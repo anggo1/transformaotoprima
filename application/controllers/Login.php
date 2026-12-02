@@ -74,7 +74,9 @@ class Login extends CI_Controller {
                 'login_gagal' => 0,
             );
             $this->session->set_userdata($userdata);
-            $this->session->unset_userdata(array('menu_cache', 'menu_cache_level'));
+            $this->session->unset_userdata(array('menu_cache', 'menu_cache_level', 'wilayah_cache'));
+            if ($this->db->field_exists('terakhir_login', 'tbl_user'))
+                $this->db->where('id_user', $db->id_user)->update('tbl_user', array('terakhir_login' => date('Y-m-d H:i:s')));
 
             $this->_out(array('status' => TRUE));
         } else {

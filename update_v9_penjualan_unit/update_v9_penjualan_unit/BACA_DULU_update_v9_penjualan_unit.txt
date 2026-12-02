@@ -1,0 +1,26 @@
+TOP ERP - Update v9: Penjualan Unit + Laporan Penjualan Sales (sekali klik) + posting otomatis ke akuntansi
+==========================================================================================================
+Pemasangan di server:
+1. Backup database & aplikasi. Update v8 sudah terpasang.
+2. Upload file di bawah (timpa).
+3. Jalankan database/migrasi_v9_penjualan_unit.sql (aman diulang). Menu & tabel juga dibuat otomatis saat
+   menu Penjualan Unit pertama kali dibuka oleh Super Admin.
+4. Buka Marketing Sales > Penjualan Unit sekali (membuat akun: Pendapatan Penjualan Unit, Titipan BBN,
+   Hutang & Biaya Fee Mediator/Komisi - dicari menurut nama, bila belum ada dibuat dengan kode kosong).
+   Cek / ganti kodenya di Accounting > Daftar Akun bila perlu.
+5. Login ulang agar menu baru tampil. Atur hak akses di Management User > Level & Hak Akses.
+
+Alur pemakaian:
+- Admin sales: Penjualan Unit > Penjualan baru (isi otomatis dari Stock Chasis / SPK) > catat setiap
+  pembayaran (tanda jadi, DP, angsuran DP, pencairan leasing, pelunasan).
+- Akhir bulan: Laporan Penjualan Sales > pilih bulan > Posting ke akuntansi > Unduh Excel untuk akuntansi.
+
+File (8):
+application/libraries/Xlsx.php                              (tambahan: Excel multi-sheet berformat)
+application/models/marketing_model/Mod_penjualan_unit.php    (baru)
+application/controllers/PenjualanUnit.php                    (baru)
+application/controllers/LaporanSales.php                     (baru)
+application/views/marketing/penjualan_unit.php               (baru)
+application/views/marketing/laporan_sales.php                (baru)
+application/views/marketing/laporan_sales_cetak.php          (baru)
+database/migrasi_v9_penjualan_unit.sql                       (baru)

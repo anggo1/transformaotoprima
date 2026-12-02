@@ -81,6 +81,27 @@ public function showPart()
 		
 		echo json_encode($data);
 	}
+	/* ================= diskon customer / group part (v7) ================= */
+	public function infoDiskon()
+	{
+		$this->load->library('diskon');
+		$kode = (string) $this->input->post('id_customer');
+		$c = $kode !== '' ? $this->db->get_where('tbl_customer', array('kode_cus' => $kode))->row() : null;
+		$i = $this->diskon->info($kode, $c ? $c->nama_cus : '');
+		$i['cus_ada'] = $i['cus_part_ada']; // penjualan gudang hanya part
+		$i['status'] = true;
+		$this->json($i);
+	}
+
+	public function terapkanDiskon()
+	{
+		$this->load->library('diskon');
+		$id = (string) $this->input->post('id_estimasi_penawaran');
+		if ($id === '') $this->json(array('status' => false, 'pesan' => 'Nomor estimasi kosong.'));
+		$n = $this->diskon->terapkan_gudang($id, (string) $this->input->post('id_customer'), $this->input->post('disc_cus') === 'Y', $this->input->post('disc_grp') === 'Y');
+		$this->json(array('status' => true, 'pesan' => 'Diskon diterapkan pada ' . $n . ' item.'));
+	}
+
 	public function updateDiskon()
 	{
         $id = $_POST['id'];
@@ -152,6 +173,10 @@ public function showPart()
 				'user'   	=> $data['user'],
 				'status_po'	=> 'N'
 			);
+			if ($this->db->field_exists('disc_cus', 'tbl_wh_estimasi_penawaran')) {
+				$data['disc_cus'] = $this->input->post('disc_cus') === 'Y' ? 'Y' : 'N';
+				$data['disc_grp'] = $this->input->post('disc_grp') === 'Y' ? 'Y' : 'N';
+			}
 				$data['dataPo'] = $this->db->insert('tbl_wh_estimasi_penawaran', $data);
 				$data 	= $this->input->post();
 				

@@ -1,0 +1,42 @@
+UPDATE v7 AFTER SALES - TARIF XENTRY, DISKON, CETAK STANDAR MERCEDES - 02/12/2026
+==============================================================================
+Pasang di server (Ubuntu):
+1. Backup database & folder application.
+2. Salin folder application/, assets/ dan database/ ke aplikasi di server (timpa file lama), contoh:
+     sudo unzip -o update_v7_aftersales_diskon.zip -d /tmp/v7
+     sudo cp -r /tmp/v7/application/* /var/www/html/top/application/
+     sudo cp -r /tmp/v7/assets/* /var/www/html/top/assets/
+   Setelah itu tekan Ctrl+F5 di browser (CSS/JS tabel baru).
+3. Jalankan database/migrasi_v7_aftersales_diskon.sql (phpMyAdmin > SQL). Aman diulang.
+   (Bila lupa, tabel/kolom juga dibuat otomatis saat menu After Sales pertama dibuka.)
+4. Logout - login ulang (menu baru: After Sales > Diskon Customer, Paket Service (FSP)).
+5. Menu Aplikasi > edit lokasi > unggah "Footer cetakan" (JPG/PNG) untuk tiap lokasi.
+
+Isi update:
+- Cetak PO / WO / Quotation (estimasi) / Job Time / Workshop Report / Part Order: kop standar
+  (logo bintang paling atas, judul kiri, "PT Transforma Oto Prima - Authorized Dealer of
+  Mercedes-Benz Truck and Bus in Indonesia", Truck & Bus merah), kotak referensi dengan Page
+  (isi manual), customer complaint dihapus, campaign/mobility hanya di PO, tanda tangan garis
+  menyambung + nama di atas garis, Job Time tanpa tanda tangan, Workshop Report bergaris +
+  TTD Mekanik kiri / Supervisor-Manager kanan, footer dari gambar upload.
+- Data kendaraan: Mileage = km saat ini; Last service date/mileage = histori; Registration
+  date (input di appointment, terisi otomatis dari histori). Combobox kendaraan bisa dicari.
+- Cetak Workshop / Job Time lama (Pre Order, Report) diarahkan ke template standar.
+- XENTRY Operation Time: tarif per jam Cash (kolom lama price) / Internal / Warranty /
+  Goodwill, update dari Excel + template / unduh data.
+- Harga jasa transaksi After Sales diambil di server dari XENTRY terbaru sesuai jenis bayar WO.
+- Diskon Customer (periode; jasa/part/keduanya), Group Diskon Part (Pengaturan Gudang),
+  pilihan aktivasi diskon customer / group / keduanya (bertingkat) di Estimasi Service & Estimasi
+  Penawaran gudang. Paket FSP sebagai shortcut jasa + part.
+- Perbaikan nilai: total baris = harga net x qty; laporan Services: nilai part tidak lagi
+  menghitung ulang jasa, kolom Diskon diberikan di Excel.
+
+Tambahan (revisi 2):
+- Diskon Customer: tab "Customer berdiskon" (1 baris per customer, status, sisa hari, dipakai di
+  berapa WO, total potongan) + tab "Daftar customer" (pilih customer -> Beri diskon), riwayat,
+  perpanjang, ekspor Excel.
+- Service Appointment: tombol cetak memakai template & modal yang sama dengan After Sales Report
+  (dokumen "Service Appointment" + pilihan dokumen lain untuk WO yang sama).
+- Semua tabel: tampilan baru, baris memanjang ke samping (scroll horizontal, tidak dilipat),
+  tombol aksi minimalis berupa ikon berjajar ke samping, kolom aksi menempel di kanan.
+  (assets/dist/css/top-table.css + assets/js/top-table.js, dipasang di templates/header.php & menu.php)

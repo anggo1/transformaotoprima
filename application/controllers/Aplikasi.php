@@ -19,6 +19,7 @@ class Aplikasi extends MY_Controller
 		$data['page'] 		= "Setting Nama Perusahan";
 		$data['judul'] 		= "Perusahaan";
         $data['user_lokasi'] = $this->Mod_aplikasi->userlokasi();
+        $data['daftar'] = $this->db->order_by('id')->get('aplikasi')->result();
         echo show_my_modal('admin/modals/modal_tambah_pool', 'tambah-pool', $data);
 		$this->template->load('layoutbackend', 'admin/aplikasi',$data);
 	}
@@ -141,158 +142,41 @@ class Aplikasi extends MY_Controller
         
     }
 
-        public function update()
+    /**
+     * Simpan data perusahaan + unggah logo / gambar footer cetakan (jpg/png).
+     * Logo & footer diproses terpisah sehingga bisa diunggah bersamaan; respon JSON tunggal.
+     * Footer dipakai otomatis oleh semua dokumen cetak yang memiliki footer (per lokasi).
+     */
+    public function update()
     {
-        if(!empty($_FILES['imagefile']['name'])) {
         $this->_validate();
-        $id = $this->input->post('id');
-        
-        $nama = slug($this->input->post('logo'));
-        $config['upload_path']   = './assets/foto/logo/';
-        $config['allowed_types'] = 'gif|jpg|jpeg|png'; //mencegah upload backdor
-        $config['max_size']      = '2000';
-        $config['max_width']     = '4000';
-        $config['max_height']    = '2024';
-        $config['file_name']     = $nama; 
-        
+        $id = (int) $this->input->post('id');
+        $save = array();
+        foreach (array('nama_owner', 'alamat', 'kota', 'kode_pos', 'tlp', 'title', 'nama_aplikasi', 'copy_right', 'tahun', 'versi', 'npwp', 'status') as $f) {
+            if ($this->input->post($f) !== null) $save[$f] = $this->input->post($f);
+        }
+        $lama = $this->db->select('logo, footer')->get_where('aplikasi', array('id' => $id))->row_array();
+        $pesan = array();
+        foreach (array('imagefile' => array('logo', 'logo', 2000), 'imagefooter' => array('footer', 'footer', 3000)) as $input => $cfg) {
+            if (empty($_FILES[$input]['name'])) continue;
+            $config = array('upload_path' => './assets/foto/logo/', 'allowed_types' => 'jpg|jpeg|png', 'max_size' => $cfg[2],
+                'max_width' => 6000, 'max_height' => 3000, 'file_name' => $cfg[1] . '_' . $id . '_' . date('YmdHis'), 'overwrite' => false);
+            $this->load->library('upload');
             $this->upload->initialize($config);
-            
-            if ($this->upload->do_upload('imagefile')){
-            $gambar = $this->upload->data();
-            $save  = array(
-                'nama_owner' => $this->input->post('nama_owner'),
-                'title' => $this->input->post('title'),
-                'nama_aplikasi'  => $this->input->post('nama_aplikasi'),
-                'copy_right'  => $this->input->post('copy_right'),
-                'tahun' => $this->input->post('tahun'),
-                'versi' => $this->input->post('versi'),
-                'npwp' => $this->input->post('npwp'),
-                'status' => $this->input->post('status'),
-                'logo' => $gambar['file_name']
-            );
-            
-            $g = $this->Mod_aplikasi->getImage($id)->row_array();
-
-            if ($g != null) {
-                //hapus gambar yg ada diserver
-                unlink('assets/foto/logo/'.$g['logo']);
-            } 
-            
-           
-            $this->Mod_aplikasi->updateAplikasi($id, $save);
-            echo json_encode(array("status" => TRUE));
-            }
-            
-            else{//Apabila tidak ada gambar yang di upload
-                $save  = array(
-                'nama_owner' => $this->input->post('nama_owner'),
-                'title' => $this->input->post('title'),
-                'nama_aplikasi'  => $this->input->post('nama_aplikasi'),
-                'copy_right'  => $this->input->post('copy_right'),
-                'tahun' => $this->input->post('tahun'),
-                'versi' => $this->input->post('versi'),
-                'npwp' => $this->input->post('npwp'),
-                'status' => $this->input->post('status')
-            );
-                $this->Mod_aplikasi->updateAplikasi($id, $save);
-                echo json_encode(array("status" => TRUE));
+            if ($this->upload->do_upload($input)) {
+                $up = $this->upload->data();
+                $save[$cfg[0]] = $up['file_name'];
+                $old = $lama ? (string) $lama[$cfg[0]] : '';
+                // hapus file lama bila tidak dipakai lokasi lain
+                if ($old !== '' && $old !== $up['file_name'] && ! $this->db->where($cfg[0], $old)->where('id <>', $id)->count_all_results('aplikasi')
+                    && is_file('./assets/foto/logo/' . $old)) @unlink('./assets/foto/logo/' . $old);
+            } else {
+                $pesan[] = ucfirst($cfg[0]) . ': ' . strip_tags($this->upload->display_errors('', ''));
             }
         }
-        else{
-            $this->_validate();
-            $id = $this->input->post('id');
-            $save  = array(
-                'nama_owner' => $this->input->post('nama_owner'),
-                'alamat'    => $this->input->post('alamat'),
-                'kota'    => $this->input->post('kota'),
-                'kode_pos'    => $this->input->post('kode_pos'),
-                'tlp'       => $this->input->post('tlp'),
-                'title' => $this->input->post('title'),
-                'nama_aplikasi'  => $this->input->post('nama_aplikasi'),
-                'copy_right'  => $this->input->post('copy_right'),
-                'tahun' => $this->input->post('tahun'),
-                'versi' => $this->input->post('versi'),
-                'npwp' => $this->input->post('npwp'),
-                'status' => $this->input->post('status')
-            );
-            $this->Mod_aplikasi->updateAplikasi($id, $save);
-            echo json_encode(array("status" => TRUE));
-        }
-        if(!empty($_FILES['imagefooter']['name'])) {
-        $this->_validate();
-        $id = $this->input->post('id');
-        
-        $nama = slug($this->input->post('footer'));
-        $config['upload_path']   = './assets/foto/logo/';
-        $config['allowed_types'] = 'gif|jpg|jpeg|png'; //mencegah upload backdor
-        $config['max_size']      = '2000';
-        $config['max_width']     = '4000';
-        $config['max_height']    = '2024';
-        $config['file_name']     = $nama; 
-        
-            $this->upload->initialize($config);
-            
-            if ($this->upload->do_upload('imagefooter')){
-            $gambar_footer = $this->upload->data();
-            $save  = array(
-                'nama_owner' => $this->input->post('nama_owner'),
-                'title' => $this->input->post('title'),
-                'nama_aplikasi'  => $this->input->post('nama_aplikasi'),
-                'copy_right'  => $this->input->post('copy_right'),
-                'tahun' => $this->input->post('tahun'),
-                'versi' => $this->input->post('versi'),
-                'npwp' => $this->input->post('npwp'),
-                'status' => $this->input->post('status'),
-                'footer' => $gambar_footer['file_name']
-            );
-            
-            $f = $this->Mod_aplikasi->getImage($id)->row_array();
-
-            if ($f != null) {
-                //hapus gambar yg ada diserver
-                unlink('assets/foto/logo/'.$f['footer']);
-            } 
-            
-           
-            $this->Mod_aplikasi->updateAplikasi($id, $save);
-            echo json_encode(array("status" => TRUE));
-            }
-            
-            else{//Apabila tidak ada gambar yang di upload
-                $save  = array(
-                'nama_owner' => $this->input->post('nama_owner'),
-                'title' => $this->input->post('title'),
-                'nama_aplikasi'  => $this->input->post('nama_aplikasi'),
-                'copy_right'  => $this->input->post('copy_right'),
-                'tahun' => $this->input->post('tahun'),
-                'versi' => $this->input->post('versi'),
-                'npwp' => $this->input->post('npwp'),
-                'status' => $this->input->post('status')
-            );
-                $this->Mod_aplikasi->updateAplikasi($id, $save);
-                echo json_encode(array("status" => TRUE));
-            }
-        }
-        else{
-            $this->_validate();
-            $id = $this->input->post('id');
-            $save  = array(
-                'nama_owner' => $this->input->post('nama_owner'),
-                'alamat'    => $this->input->post('alamat'),
-                'kota'    => $this->input->post('kota'),
-                'kode_pos'    => $this->input->post('kode_pos'),
-                'tlp'       => $this->input->post('tlp'),
-                'title' => $this->input->post('title'),
-                'nama_aplikasi'  => $this->input->post('nama_aplikasi'),
-                'copy_right'  => $this->input->post('copy_right'),
-                'tahun' => $this->input->post('tahun'),
-                'versi' => $this->input->post('versi'),
-                'npwp' => $this->input->post('npwp'),
-                'status' => $this->input->post('status')
-            );
-            $this->Mod_aplikasi->updateAplikasi($id, $save);
-            echo json_encode(array("status" => TRUE));
-        }
+        if ($this->input->post('hapus_footer') === 'Y' && ! isset($save['footer'])) $save['footer'] = '';
+        if ($save) $this->Mod_aplikasi->updateAplikasi($id, $save);
+        echo json_encode(array('status' => ! $pesan, 'pesan' => implode(' ', $pesan), 'inputerror' => array(), 'error_string' => array()));
     }
 
     private function _validate()

@@ -15,7 +15,7 @@ $pref = isset($sess['pref']) && is_array($sess['pref']) ? $sess['pref'] : Prefer
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="theme-color" content="#0f1b2d">
+    <meta name="theme-color" content="<?php echo $pref['gaya'] === 'sinar' ? '#f4f6fa' : '#0f1b2d'; ?>">
     <title><?php echo html_escape($title); ?> | <?php echo html_escape(isset($page) ? $page : (isset($sess['username']) ? $sess['username'] : '')); ?></title>
     <link rel="icon" href="<?php echo $asset; ?>dist/img/Logo.png" type="image/png">
 
@@ -24,6 +24,8 @@ $pref = isset($sess['pref']) && is_array($sess['pref']) ? $sess['pref'] : Prefer
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <?php if ($pref['font'] === 'inter') { ?>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <?php } elseif ($pref['font'] === 'bulat') { ?>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
     <?php } elseif ($pref['font'] === 'jakarta') { ?>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <?php } ?>
@@ -51,6 +53,8 @@ $pref = isset($sess['pref']) && is_array($sess['pref']) ? $sess['pref'] : Prefer
     <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/adminlte.css">
     <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-theme.css?v=<?php echo $ver; ?>">
     <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-custom.css?v=<?php echo $ver; ?>">
+    <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-table.css?v=7.0.0">
+    <link rel="stylesheet" href="<?php echo $asset; ?>dist/css/top-sinar.css?v=1.1.0">
     <style><?php echo Preferensi::css_aksen($pref['aksen']); ?></style>
     <script>
         /* pulihkan status sidebar sebelum render agar tidak berkedip */

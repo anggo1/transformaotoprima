@@ -1,0 +1,31 @@
+TOP ERP - Update v11: Gaya tampilan "Sinar Express" untuk seluruh aplikasi (pilihan tema)
+==========================================================================================
+Pemasangan: upload file di bawah (timpa). Tidak ada perubahan database (tabel tbl_user_preferensi sudah ada).
+
+Cara pakai (Administrator):
+1. Buka Personalisasi Tampilan: klik nama di pojok kanan atas > Tampilan & Bahasa
+   (atau ikon pengaturan di bawah menu samping / menu Tampilan di navigasi bawah HP).
+2. Atur di tab Umum / Komputer / HP & Aplikasi - perubahan langsung terlihat.
+3. Tekan "Jadikan default semua pengguna". Centang "Terapkan juga ke pengguna yang sudah mengubah
+   tampilannya" agar semua orang langsung ikut (menu favorit mereka tetap). Pengguna yang sedang login
+   ikut berubah paling lama 1 menit kemudian, tanpa perlu login ulang.
+4. "Kembalikan default ke bawaan sistem" = semua kembali ke bawaan (gaya Sinar Express, Biru Sinar, menu Glassy Salju).
+Gaya "Klasik TOP" tetap tersedia di tab Komputer > Gaya tampilan.
+
+Isi:
+- Gaya tampilan Sinar Express / Klasik TOP; menu Glassy dengan 6 warna (Salju, Samudra, Violet, Senja, Hutan, Malam)
+- Warna aksen baru (Biru Sinar, Cyan, Hijau Daun, Oranye, Mawar), ketebalan huruf, huruf Bulat & Serif
+- Kartu, tombol, tabel, modal, dialog bersudut bulat; Ctrl+K untuk cari menu
+- HP: navigasi bawah (Beranda, Favorit, Cari, Tampilan, Menu), modal jadi lembar bawah, ukuran huruf & kerapatan khusus HP
+- Dashboard Marketing mengikuti warna aksen pilihan
+
+File (9):
+application/libraries/Preferensi.php            (ubah)
+application/core/MY_Controller.php              (ubah: default admin berlaku tanpa login ulang)
+application/controllers/Tampilan.php            (ubah)
+application/views/tampilan/index.php            (baru tampilan: Personalisasi Tampilan)
+application/views/templates/header.php          (ubah)
+application/views/templates/menu.php            (ubah: navigasi bawah HP, Ctrl K)
+application/views/marketing/dashboard.php       (ubah)
+assets/dist/css/top-sinar.css                   (baru)
+assets/js/top-sinar.js                          (baru)

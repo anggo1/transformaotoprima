@@ -1,0 +1,65 @@
+/* TOP ERP - tampilan tabel seragam (v7). Tabel yang tidak ingin diubah: class "tb-asli". */
+.tb-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: .25rem; }
+.tb-scroll::-webkit-scrollbar { height: 8px; }
+.tb-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+
+/* tabel */
+.top-app table.table { border-collapse: separate; border-spacing: 0; }
+.top-app table.tb-modern, .top-app .card table.table { width: 100% !important; }
+.top-app table.tb-modern { border: 1px solid #e5e9f0; border-radius: 8px; }
+.top-app table.tb-modern thead th {
+    background: #f6f8fb; color: #475569; font-weight: 600; font-size: .78em; text-transform: uppercase; letter-spacing: .03em;
+    border-top: 0; border-bottom: 1px solid #e2e8f0; white-space: nowrap; vertical-align: middle; padding: .55rem .6rem;
+}
+.top-app table.tb-modern td { vertical-align: middle; border-top: 1px solid #eef1f5; padding: .45rem .6rem; white-space: nowrap; }
+.top-app table.tb-modern td.wrap, .top-app table.tb-modern td [style*="white-space:normal"], .top-app table.tb-modern td [style*="white-space: normal"] { white-space: normal; }
+.top-app table.tb-modern.table-bordered td, .top-app table.tb-modern.table-bordered th { border-left: 0; border-right: 0; }
+.top-app table.tb-modern.table-striped tbody tr:nth-of-type(odd) { background: #fbfcfe; }
+.top-app table.tb-modern tbody tr:hover { background: #f1f6ff; }
+.top-app table.tb-modern td .small, .top-app table.tb-modern td small { line-height: 1.25; }
+.top-app .dataTables_wrapper .dataTables_paginate .page-link { border-radius: 6px; margin: 0 2px; border: 0; }
+.top-app .dataTables_wrapper .dataTables_filter input { border-radius: 8px; min-width: 200px; }
+.top-app .dataTables_wrapper .dataTables_info { color: #64748b; font-size: .85em; }
+
+/* tombol aksi: minimalis, berjajar ke samping */
+.tb-aksi { display: inline-flex; flex-wrap: nowrap; gap: 4px; align-items: center; white-space: nowrap; }
+td.tb-aksi-cell { white-space: nowrap; width: 1%; }
+/* kolom aksi menempel di kanan saat tabel di-scroll ke samping */
+.tb-scroll td.tb-aksi-cell, .dataTables_scrollBody td.tb-aksi-cell, .tb-scroll table thead th.tb-aksi-th { position: sticky !important; right: 0; z-index: 1; background: #fff; box-shadow: -8px 0 8px -8px rgba(15,23,42,.25); }
+.tb-scroll table thead th.tb-aksi-th { background: #f6f8fb; z-index: 2; }
+.tb-scroll tr:hover td.tb-aksi-cell { background: #f1f6ff; }
+html.top-dark .tb-scroll td.tb-aksi-cell { background: #111b2e; }
+html.top-dark .tb-scroll th.tb-aksi-th { background: #14203a; }
+.tb-aksi .btn {
+    background-image: none !important; box-shadow: none !important; border: 1px solid transparent !important;
+    border-radius: 7px !important; font-size: 12px; line-height: 1; height: 28px; padding: 0 .55rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: .3rem; margin: 0 !important; transition: background .15s, color .15s;
+}
+.tb-aksi .btn.tb-ikon { width: 28px; padding: 0; }
+.tb-aksi .btn .tb-lbl { display: none; }
+.tb-aksi .btn i { margin: 0 !important; font-size: 12.5px; }
+.tb-aksi .btn.ion-edit::before, .tb-aksi .btn[class*="ion-"]::before { font-size: 15px; }
+/* warna lembut per jenis */
+.tb-aksi .btn { background: #f1f5f9 !important; color: #334155 !important; }
+.tb-aksi .btn[class*="primary"], .tb-aksi .btn[class*="indigo"], .tb-aksi .btn[class*="blue"] { background: #e8efff !important; color: #1d4ed8 !important; }
+.tb-aksi .btn[class*="info"], .tb-aksi .btn[class*="cyan"], .tb-aksi .btn[class*="teal"] { background: #e0f4f8 !important; color: #0e7490 !important; }
+.tb-aksi .btn[class*="success"], .tb-aksi .btn[class*="green"] { background: #e6f6ec !important; color: #15803d !important; }
+.tb-aksi .btn[class*="warning"], .tb-aksi .btn[class*="orange"], .tb-aksi .btn[class*="yellow"] { background: #fff4e0 !important; color: #b45309 !important; }
+.tb-aksi .btn[class*="danger"], .tb-aksi .btn[class*="red"] { background: #fdecec !important; color: #b91c1c !important; }
+.tb-aksi .btn[class*="dark"], .tb-aksi .btn[class*="secondary"] { background: #eef0f3 !important; color: #1f2937 !important; }
+.tb-aksi .btn:hover { filter: brightness(.94); }
+.tb-aksi .btn[class*="primary"]:hover { background: #1d4ed8 !important; color: #fff !important; }
+.tb-aksi .btn[class*="info"]:hover { background: #0e7490 !important; color: #fff !important; }
+.tb-aksi .btn[class*="success"]:hover { background: #15803d !important; color: #fff !important; }
+.tb-aksi .btn[class*="danger"]:hover { background: #b91c1c !important; color: #fff !important; }
+.tb-aksi .btn[class*="warning"]:hover { background: #b45309 !important; color: #fff !important; }
+.tb-aksi .btn:focus { outline: 2px solid rgba(29,78,216,.35); outline-offset: 1px; }
+
+/* mode gelap */
+html.top-dark .top-app table.tb-modern { border-color: #24344f; }
+html.top-dark .top-app table.tb-modern thead th { background: #14203a; color: #b8c4d6; border-color: #24344f; }
+html.top-dark .top-app table.tb-modern td { border-color: #1d2b45; }
+html.top-dark .top-app table.tb-modern tbody tr:hover { background: #172338; }
+html.top-dark .tb-aksi .btn { background: #1a2740 !important; color: #dbe4f0 !important; }
+
+.tb-aksi a.tb-a { display: inline-flex; text-decoration: none; }

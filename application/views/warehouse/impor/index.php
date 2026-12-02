@@ -16,7 +16,7 @@ $L = Mod_lapgudang::$LOKASI;
             <div class="card-body">
                 <form class="form-inline mb-3" method="get" action="<?php echo site_url('ImportBarang/template'); ?>" style="gap:.4rem">
                     <label class="mr-1">Harga & rak gudang</label>
-                    <select name="lok" class="form-control form-control-sm"><?php foreach ($L as $k => $v) { ?><option value="<?php echo $k; ?>" <?php echo $lok === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php } ?></select>
+                    <select name="lok" class="form-control form-control-sm"><?php foreach ($lok_boleh as $k => $v) { ?><option value="<?php echo $k; ?>" <?php echo $lok === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php } ?></select>
                     <button class="btn btn-sm btn-outline-primary"><i class="fas fa-file-excel"></i> Template kosong</button>
                     <button class="btn btn-sm btn-outline-secondary" name="semua" value="1"><i class="fas fa-database"></i> Seluruh master barang</button>
                 </form>
@@ -36,7 +36,7 @@ $L = Mod_lapgudang::$LOKASI;
             <div class="card-header"><h3 class="card-title"><i class="fas fa-file-upload mr-1"></i> 2 · Unggah file</h3></div>
             <form class="card-body" method="post" enctype="multipart/form-data" action="<?php echo site_url('ImportBarang/unggah'); ?>">
                 <div class="form-row">
-                    <div class="form-group col-md-4"><label>Gudang</label><select name="lok" class="form-control form-control-sm"><?php foreach ($L as $k => $v) { ?><option value="<?php echo $k; ?>" <?php echo $lok === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php } ?></select></div>
+                    <div class="form-group col-md-4"><label>Gudang</label><select name="lok" class="form-control form-control-sm"><?php foreach ($lok_boleh as $k => $v) { ?><option value="<?php echo $k; ?>" <?php echo $lok === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php } if ($lok_semua) { ?><option value="semua">Semua gudang (Cibitung, Jakarta, Surabaya)</option><?php } ?></select></div>
                     <div class="form-group col-md-8"><label>File (.xlsx / .csv, maks. 8 MB)</label><input type="file" name="file" accept=".xlsx,.csv,.txt" class="form-control-file" required></div>
                 </div>
                 <div class="form-group mb-2"><label>Mode impor</label>
@@ -68,7 +68,7 @@ $L = Mod_lapgudang::$LOKASI;
 <div class="card">
     <div class="card-body d-flex flex-wrap justify-content-between align-items-center" style="gap:1rem">
         <div>
-            <div class="small text-muted">Pratinjau impor · <?php echo html_escape($A['file']); ?> · Gudang <?php echo $L[$A['lok']]; ?> · <?php echo Mod_impor::$MODE[$A['mode']]; ?></div>
+            <div class="small text-muted">Pratinjau impor · <?php echo html_escape($A['file']); ?> · Gudang <?php echo ! empty($A['lok_semua']) ? 'Semua (' . implode(', ', array_map(function ($k) use ($L) { return $L[$k]; }, $A['lok_semua'])) . ') — pratinjau ' . $L[$A['lok']] : $L[$A['lok']]; ?> · <?php echo Mod_impor::$MODE[$A['mode']]; ?></div>
             <div class="small">Kolom dikenali: <?php foreach ($A['kolom'] as $k) echo '<code>' . $k . '</code> '; ?><?php if ($A['abaikan']) { ?><br><span class="text-warning">Kolom diabaikan: <?php echo html_escape(implode(', ', $A['abaikan'])); ?></span><?php } ?></div>
         </div>
         <div class="d-flex" style="gap:.4rem">

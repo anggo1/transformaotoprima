@@ -294,7 +294,7 @@ font-family:Georgia, "Times New Roman", Times, serif;
             <td><div align="center">&nbsp;<?php echo $d->no_part ?></div></td>
             <td width="39%"><div align="center"><?php echo $d->nama_part ?></div></td>
             <td width="8%" align="right"><?php echo "Rp. " .nf($d->harga,0,",",".") ?></td>
-            <td width="6%" align="center"><?php echo $d->diskon ?></td>
+            <td width="6%" align="center"><?php echo (isset($d->diskon_tipe) && $d->diskon_tipe === 'N' && (float) $d->diskon_nilai > 0) ? 'Rp ' . number_format((float) $d->diskon_nilai, 0, ',', '.') : ($d->diskon !== '' ? $d->diskon . '%' : ''); ?></td>
             <td width="8%"><div align="right">&nbsp;<?php echo "Rp. " . nf($d->harga_net,0,",",".") ?></div></td>
             <td width="4%"><div align="center">&nbsp;<?php echo $d->jumlah ?></div></td>
             <td><div align="right"><?php echo "Rp. " .nf($d->total_harga,0,",",".") ?></div></td>

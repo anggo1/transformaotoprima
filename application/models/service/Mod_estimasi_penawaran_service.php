@@ -7,6 +7,7 @@ class Mod_estimasi_penawaran_service extends CI_Model
     {
         parent::__construct();
         $this->load->database();
+        $this->load->library('diskon');
     }
     var $table = 'tbl_wh_barang';
     var $column_search = array('a.no_part', 'a.nama_part', 'a.satuan');
@@ -272,7 +273,7 @@ class Mod_estimasi_penawaran_service extends CI_Model
         $query = "SELECT max(spk) AS maxKode FROM tbl_af_detail_estimasi_penawaran WHERE spk LIKE '%$date%'";
         $hasil = $ci_kons->db->query($query)->row_array();
         $noOrder = $hasil['maxKode'];
-        $noUrut = (int)substr($noOrder, 8, 4);
+        $noUrut = (int)substr((string) $noOrder, 8, 4);
         $noUrut++;
         $tahun = substr($date, 0, 2);
         $bulan = substr($date, 2, 2);
@@ -320,34 +321,42 @@ class Mod_estimasi_penawaran_service extends CI_Model
     }
     function update_detailDiskon($id, $diskon, $hrg_part)
     {
-        $jml_diskon = str_replace(" ", "", $diskon);
-        $total = $hrg_part * $jml_diskon / 100;
-        $harga_asli = $hrg_part;
-        $totalnya = $harga_asli - $total;
-        $sql_update = "UPDATE tbl_af_detail_estimasi_penawaran SET diskon ='".$this->db->escape_str((string) $jml_diskon)."', harga_net = '".$this->db->escape_str((string) $totalnya)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'";
-        $this->db->query($sql_update);
-
-        return $this->db->affected_rows();
-        //return $data->row();
+        // "10" / "10%" = persen, "Rp 50.000" / > 100 = nominal per unit (lihat Diskon::parse)
+        $this->load->library('diskon');
+        if ($this->diskon->simpan_manual('tbl_af_detail_estimasi_penawaran', $id, strip_tags((string) $diskon)) === false) return 0;
+        $r = $this->db->select('wo_no')->get_where('tbl_af_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        $n = $this->sinkron_baris($id);
+        if ($r) $this->diskon->refresh_total_service($r->wo_no);
+        return $n;
     }
     function update_detailHarga($id, $hrg_part)
     {
-        $harga = str_replace(" ", "", $hrg_part);
-        $sql_update = "UPDATE tbl_af_detail_estimasi_penawaran SET harga_net ='".$this->db->escape_str((string) $harga)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'";
-        $this->db->query($sql_update);
-
-        return $this->db->affected_rows();
-        //return $data->row();
+        $net = round((float) preg_replace('/[^0-9.]/', '', str_replace(',', '', (string) $hrg_part)));
+        $r = $this->db->get_where('tbl_af_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 0;
+        $pct = (float) $r->harga > 0 && $net < (float) $r->harga ? round(100 * (1 - $net / (float) $r->harga), 2) : 0;
+        $set = array('harga_net' => $net, 'diskon' => $pct > 0 ? Diskon::pct($pct) : '', 'diskon_sumber' => 'MANUAL');
+        if ($this->db->field_exists('diskon_tipe', 'tbl_af_detail_estimasi_penawaran')) { $set['diskon_tipe'] = 'N'; $set['diskon_nilai'] = max(0, (float) $r->harga - $net); }
+        $this->db->where('id_detail', (int) $id)->update('tbl_af_detail_estimasi_penawaran', $set);
+        return $this->sinkron_baris($id);
     }
     function update_detailPo($id, $jml_part, $hrg_part, $total)
     {
-        //$jml =str_replace(" ","", $jml_part);
-        //$total=$hrg_part*$jml_part;
-        $sql_update = "UPDATE tbl_af_detail_estimasi_penawaran SET jumlah ='".$this->db->escape_str((string) $jml_part)."', total_harga = '".$this->db->escape_str((string) $total)."', sisa ='".$this->db->escape_str((string) $jml_part)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'";
-        $this->db->query($sql_update);
+        $jml = (float) str_replace(array(' ', ','), array('', '.'), strip_tags((string) $jml_part));
+        $this->db->where('id_detail', (int) $id)->update('tbl_af_detail_estimasi_penawaran', array('jumlah' => $jml, 'sisa' => $jml));
+        return $this->sinkron_baris($id);
+    }
 
-        return $this->db->affected_rows();
-        //return $data->row();
+    /** total baris = harga net x qty; baris jasa (S) disalin ke detail WO (harga, jam, total) */
+    public function sinkron_baris($id)
+    {
+        $r = $this->db->get_where('tbl_af_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 0;
+        $qty = (float) $r->jumlah; $net = (float) $r->harga_net;
+        $this->db->where('id_detail', $r->id_detail)->update('tbl_af_detail_estimasi_penawaran', array('total_harga' => round($net * $qty), 'total_diskon' => round(((float) $r->harga - $net) * $qty)));
+        if ($r->validasi_jenis === 'S' && $r->spk !== '')
+            $this->db->where('wo_no', $r->wo_no)->where('spk', $r->spk)->update('tbl_after_sales_detail_wo', array('harga' => $net, 'jumlah' => $qty, 'hours' => $qty, 'total_harga' => round($net * $qty)));
+        return 1;
     }
     function update_remark($id, $remark)
     {

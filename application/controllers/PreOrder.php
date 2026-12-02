@@ -176,9 +176,6 @@ class PreOrder extends MY_Controller
     public function cetakWorkshop()
     {
         $id                 = $_POST['id'];
-        $data['dataJob'] = $this->Mod_report_service->cari_wo_jobtime($id);
-        $data['detailJob'] = $this->Mod_report_service->detail_jobtime($id);
-
-        echo show_my_print('service/modals/modal_data_wo_report', 'cetak-workshop', $data, ' modal-xl');
+        echo show_my_print('service/modals/modal_cetak_dokumen', 'cetak-workshop', array('jenis' => 'workshop', 'wo' => trim((string) $id), 'judul' => 'Workshop Report'), ' modal-xl');
     }
 }
