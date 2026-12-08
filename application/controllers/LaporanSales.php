@@ -155,7 +155,7 @@ class LaporanSales extends MY_Controller
         /* 5. Usulan jurnal (bila belum diposting otomatis) */
         $s = $this->pj->setting(); $this->load->library('akuntansi'); $A = $this->akuntansi;
         $nm = function ($k) use ($A) { $a = $A->akun($k); return $a ? $a->nama_akun : '(akun ' . $k . ' belum ada)'; };
-        $akP = $A->setting('akun_piutang', '114'); $akPpn = $A->setting('akun_ppn_keluaran', '2191');
+        $akP = $A->setting('akun_piutang', '10.08.21'); $akPpn = $A->setting('akun_ppn_keluaran', '40.05.05');
         $rows = $kop('Ringkasan Jurnal Penjualan Unit');
         $rows[] = array_map(function ($h) { return array('v' => $h, 's' => 'kepala'); }, array('Transaksi', 'Kode akun', 'Nama akun', 'Debit', 'Kredit', 'Keterangan'));
         $j = array(

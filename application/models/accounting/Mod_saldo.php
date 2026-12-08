@@ -43,11 +43,9 @@ class Mod_saldo extends CI_Model
     }
     public function select_akun()
     {
-        $sql = " SELECT * FROM tbl_acc_akun";
-
-        $data = $this->db->query($sql);
-
-        return $data->result();
+        // hanya akun aktif (akun lama yang dinonaktifkan tidak boleh dipakai lagi), urut kode
+        if ($this->db->field_exists('is_active', 'tbl_acc_akun')) $this->db->where('is_active <>', 'N');
+        return $this->db->order_by('kode_akun', 'ASC')->get('tbl_acc_akun')->result();
     }
     function select_saldo($id)
     {
@@ -93,14 +91,14 @@ class Mod_saldo extends CI_Model
 		$beakredit=$data['kredit'];
 		$esKredit =str_replace(",","", $beakredit);
         
-        $kode = $data['kode_akun'];
-        $ci_kons = get_instance();
-        $query = "SELECT MAX(CAST(SUBSTRING(id_saldo, 4, length(id_saldo) - 1) AS UNSIGNED)) AS maxKode FROM tbl_acc_saldo_awal WHERE id_saldo LIKE '%$kode%'";
-        $hasil = $ci_kons->db->query($query)->row_array();
-        $noOrder = $hasil['maxKode'];
-        //$noUrut = (int)substr($noOrder, 4, 3);
-        $noOrder++;
-        $kode_saldo  = $kode.sprintf("%05s", $noOrder);
+        // nomor saldo awal: KODEAKUN-0001 (berlaku untuk kode lama maupun format xx.xx.xx)
+        $kode = trim((string) $data['kode_akun']);
+        $noOrder = 0;
+        foreach ($this->db->select('id_saldo')->like('id_saldo', $kode . '-', 'after')->get('tbl_acc_saldo_awal')->result() as $r) {
+            $urut = substr($r->id_saldo, strlen($kode) + 1);
+            if (ctype_digit($urut)) $noOrder = max($noOrder, (int) $urut);
+        }
+        $kode_saldo = $kode . '-' . sprintf('%04d', $noOrder + 1);
 
         $sql = "INSERT INTO tbl_acc_saldo_awal SET
         id_saldo    ='".$this->db->escape_str((string) $kode_saldo)."',

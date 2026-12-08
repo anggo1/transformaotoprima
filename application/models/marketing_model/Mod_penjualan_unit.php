@@ -16,11 +16,11 @@ class Mod_penjualan_unit extends CI_Model
 {
     public static $BAYAR = array('TJ' => 'Tanda jadi', 'DP' => 'DP', 'ANGSURAN_DP' => 'Angsuran DP', 'PELUNASAN' => 'Pelunasan', 'LEASING' => 'Pencairan leasing', 'LAINNYA' => 'Lainnya');
     public static $SETTING = array(
-        'mk_akun_pendapatan' => array('Pendapatan penjualan unit', '413'),
-        'mk_akun_bbn'        => array('Titipan BBN / biro jasa', '215'),
-        'mk_akun_beban_fee'  => array('Beban fee mediator & komisi sales', '528'),
-        'mk_akun_hutang_fee' => array('Hutang fee mediator & komisi', '216'),
-        'mk_akun_kas'        => array('Kas / bank penerimaan (default)', '112'),
+        'mk_akun_pendapatan' => array('Pendapatan penjualan unit', '50.00.01'),
+        'mk_akun_bbn'        => array('Titipan BBN / biro jasa', '40.02.07'),
+        'mk_akun_beban_fee'  => array('Beban fee mediator & komisi sales', '70.17.00'),
+        'mk_akun_hutang_fee' => array('Hutang fee mediator & komisi', '40.03.00'),
+        'mk_akun_kas'        => array('Kas / bank penerimaan (default)', '10.03.01'),
     );
     public $error = '';
 
@@ -66,6 +66,12 @@ class Mod_penjualan_unit extends CI_Model
             );
             foreach ($akun as $kunci => $a) {
                 if ($db->where('kunci', $kunci)->count_all_results('tbl_acc_setting')) continue;
+                // daftar akun TOP (v15): pakai akun yang sudah ada di daftar akun, jangan buat akun baru
+                $pilih = self::$SETTING[$kunci][1];
+                if ($db->where('kode_akun', $pilih)->where('is_active <>', 'N')->count_all_results('tbl_acc_akun')) {
+                    $db->insert('tbl_acc_setting', array('kunci' => $kunci, 'nilai' => $pilih));
+                    continue;
+                }
                 $ada = $db->select('kode_akun')->where('UPPER(nama_akun)', $a[0])->get('tbl_acc_akun', 1)->row();
                 $kode = $ada ? $ada->kode_akun : null;
                 if ( ! $kode) foreach ($a[3] as $k) if ( ! $db->where('kode_akun', $k)->count_all_results('tbl_acc_akun')) { $kode = $k; break; }
@@ -75,7 +81,7 @@ class Mod_penjualan_unit extends CI_Model
                 $db->insert('tbl_acc_setting', array('kunci' => $kunci, 'nilai' => $kode));
             }
             if ( ! $db->where('kunci', 'mk_akun_kas')->count_all_results('tbl_acc_setting')) {
-                $kas = $db->select('kode_akun')->where('kategori', 'KAS_BANK')->like('nama_akun', 'BANK')->order_by('kode_akun')->get('tbl_acc_akun', 1)->row();
+                $kas = $db->select('kode_akun')->where('kategori', 'KAS_BANK')->where('is_active <>', 'N')->order_by("kode_akun = '10.03.01' DESC, nama_akun LIKE '%BANK%' DESC, nama_akun LIKE 'BCA%' DESC, kode_akun", '', false)->get('tbl_acc_akun', 1)->row();
                 if ($kas) $db->insert('tbl_acc_setting', array('kunci' => 'mk_akun_kas', 'nilai' => $kas->kode_akun));
             }
         }
@@ -298,7 +304,7 @@ class Mod_penjualan_unit extends CI_Model
         if ( ! $r || $r->status !== 'AKTIF') return $this->gagal('Penjualan tidak ditemukan / batal.');
         if ($r->id_faktur) return true;
         $s = $this->setting(); $A = $this->akuntansi;
-        $piutang = $A->akun($A->setting('akun_piutang', '114'));
+        $piutang = $A->akun($A->setting('akun_piutang', '10.08.21'));
         $pend = $A->akun($s['mk_akun_pendapatan']); $akBbn = $A->akun($s['mk_akun_bbn']);
         $ppnAk = $r->ppn > 0 ? $A->akun($A->setting('akun_ppn_keluaran')) : null;
         if ( ! $piutang) return $this->gagal('Akun piutang belum diatur (Tutup Buku & Preferensi).');

@@ -1,0 +1,15 @@
+TOP ERP - Update v24: menu pilihan (dropdown) tidak terpotong / tertutup
+=======================================================================
+Tidak ada perubahan database.
+
+FILE YANG DIUPLOAD KE SERVER
+  assets/js/top-dropdown.js                     (baru)
+  application/views/templates/menu.php          (timpa: menambah 1 baris pemanggil top-dropdown.js)
+
+YANG BERUBAH
+  Semua menu dropdown di area konten (tombol Cetak di Services Report, menu aksi di tabel,
+  dropdown di dalam kartu / modal) sekarang tampil di lapisan paling atas: tidak terpotong tabel
+  yang bisa di-scroll, tidak tertutup kartu di bawahnya, dan tidak tertutup batas layar
+  (otomatis membuka ke atas bila ruang di bawah tidak cukup, dengan scroll bila menunya panjang).
+  Menu ikut bergerak saat halaman di-scroll. Menu navbar & sidebar tidak diubah.
+  Setelah upload, tekan Ctrl+F5 sekali agar browser memuat file JS baru.

@@ -52,7 +52,7 @@ $adaLok = $adaLok || $base === 'ReportWhPerbarang';
             <button type="button" class="btn btn-sm btn-primary" id="lw-cari"><i class="fas fa-search mr-1"></i>Tampilkan</button>
             <div class="btn-group btn-group-sm"><button type="button" class="btn btn-light border dropdown-toggle" data-toggle="dropdown"><i class="fas fa-file-excel mr-1"></i>Excel</button>
                 <div class="dropdown-menu"><a class="dropdown-item lw-xls" href="#" data-j="daftar">Daftar (sesuai filter)</a><a class="dropdown-item lw-xls" href="#" data-j="item">Semua item / rincian</a><a class="dropdown-item lw-xls" href="#" data-j="rekap">Rekap yang sedang dibuka</a></div></div>
-            <button type="button" class="btn btn-sm btn-light border" onclick="window.print()"><i class="fas fa-print mr-1"></i>Cetak</button>
+            <button type="button" class="btn btn-sm btn-light border" id="lw-print"><i class="fas fa-print mr-1"></i>Cetak</button>
         </div>
     </form>
 </div></div>
@@ -73,19 +73,39 @@ $adaLok = $adaLok || $base === 'ReportWhPerbarang';
         <div class="lw-rk" id="lw-rk"><?php $i = 0; foreach ($d['rekap'] as $k => $v) { ?><button type="button" class="<?php echo $i++ ? '' : 'aktif'; ?>" data-k="<?php echo $e($k); ?>"><?php echo $e($v); ?></button><?php } ?></div>
         <div class="table-responsive"><table class="table table-sm lw-t"><thead id="rk-h"></thead><tbody id="rk-b"></tbody><tfoot id="rk-ft"></tfoot></table></div>
     </div>
-    <div class="lw-catatan mt-2"><i class="fas fa-info-circle mr-1"></i><?php echo $e($d['catatan']); ?> Report ini hanya untuk melihat — ubah / hapus dokumen di menu transaksinya.</div>
+    <div class="lw-catatan mt-2"><i class="fas fa-info-circle mr-1"></i><?php echo $e($d['catatan']); ?> Report ini hanya untuk melihat & mencetak ulang — ubah / hapus dokumen di menu transaksinya.</div>
 </div></div>
 
 <div class="modal fade" id="lw-m" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header"><h5 class="modal-title" id="lw-m-j"></h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
     <div class="modal-body" id="lw-m-b"></div>
-    <div class="modal-footer"><a class="btn btn-light border mr-auto" id="lw-m-menu" target="_blank"><i class="fas fa-external-link-alt mr-1"></i>Buka menu transaksi</a><button type="button" class="btn btn-light border" data-dismiss="modal">Tutup</button></div>
+    <div class="modal-footer"><span id="lw-m-cetak" class="mr-2"></span><a class="btn btn-light border mr-auto" id="lw-m-menu" target="_blank"><i class="fas fa-external-link-alt mr-1"></i>Buka menu transaksi</a><button type="button" class="btn btn-light border" data-dismiss="modal">Tutup</button></div>
 </div></div></div>
+
+<div id="lw-cetak"></div>
+<?php
+// v25: kop & footer cetak report gudang mengikuti dokumen After Sales (logo bintang, judul, nama & status dealer, footer)
+$aplK = $this->db->get_where('aplikasi', array('lokasi' => (string) $this->session->userdata('lokasi')))->row() ?: $this->db->get('aplikasi', 1)->row();
+$stK = $e($aplK ? preg_replace('/\s+/', ' ', trim((string) $aplK->status)) : '');
+$stK = preg_replace('/(Mercedes-Benz)\s+/i', '$1<br>', $stK, 1);
+$stK = preg_replace('/\b(Truck|Bus)\b/', '<span class="merah">$1</span>', $stK);
+?>
+<template id="lw-kop-tpl">
+    <div class="kop">
+        <div class="logo"><img src="<?php echo base_url('assets/dist/img/logo_mercedes.png'); ?>" alt="" onerror="this.style.visibility='hidden'"></div>
+        <div class="baris">
+            <div class="judul"><b><?php echo $e(strtoupper($d['judul'])); ?></b><span class="kop-sub"></span></div>
+            <div class="pt"><b><?php echo $e($aplK ? $aplK->nama_owner : ''); ?></b><?php echo $stK; ?></div>
+        </div>
+    </div>
+</template>
+<template id="lw-foot-tpl"><?php if ($aplK && trim((string) $aplK->footer) !== '') { ?><div class="foot"><img src="<?php echo base_url('assets/foto/logo/' . rawurlencode($aplK->footer)); ?>" alt="" onerror="this.parentNode.style.display='none'"></div><?php } ?></template>
 
 <script>
 $(function () {
     var BASE = TOP.siteUrl + <?php echo json_encode($base . '/'); ?>, D = <?php echo json_encode(array('kolom' => $d['kolom'], 'kartu' => $d['kartu'], 'detail' => $d['detail'], 'rekap' => $d['rekap'], 'jumlah' => $d['jumlah'], 'menu' => $d['menu'], 'judul' => $d['judul'])); ?>;
     var LOK = <?php echo json_encode($lokasi); ?>, LBL = { item: 'Item', qty: 'Qty', diterima: 'Diterima / terkirim', nilai: 'Nilai', nilai_sisa: 'Nilai sisa', bo: 'Item BO', bruto: 'Harga list', diskon: 'Diskon', masuk: 'Qty masuk', keluar: 'Qty keluar', nilai_masuk: 'Nilai masuk', nilai_keluar: 'Nilai keluar', nilai_stok: 'Nilai stok' };
+    var CETAK = <?php echo json_encode($base !== 'ReportWhPerbarang'); ?>, NK = D.kolom.length + (CETAK ? 1 : 0);
     var ROWS = [], REKAP = {}, rk = Object.keys(D.rekap)[0], urut = null, naik = false, batas = 300;
     function esc(t) { return $('<div>').text(t == null ? '' : String(t)).html(); }
     function n(x, d) { if (x == null || x === '') return ''; return (+x).toLocaleString('id-ID', { maximumFractionDigits: d == null ? 2 : d }); }
@@ -111,6 +131,72 @@ $(function () {
             default: return '<td style="min-width:170px">' + esc(v) + '</td>';
         }
     }
+    /* ---------- cetak ulang dokumen ---------- */
+    function tombolCetak(r, ix, ukuran) {
+        return (r.cetak || []).map(function (c, j) {
+            return '<button type="button" class="btn ' + ukuran + ' ' + (j ? 'btn-light border' : 'btn-info') + ' lw-ct mr-1" data-r="' + ix + '" data-j="' + j + '" title="Cetak ulang ' + esc(c[0]) + '"><i class="fas fa-print mr-1"></i>' + esc(c[0]) + '</button>';
+        }).join('');
+    }
+    function cetakUlang(c) {
+        if (c[2] === 'tab') { window.open(TOP.siteUrl + c[1], '_blank'); return; }
+        $('#lw-cetak').html('<div class="text-muted small p-2">Menyiapkan cetakan…</div>');
+        $.post(TOP.siteUrl + c[1], { id: c[3], id_po_masuk: c[3] }).done(function (h) {
+            $('#lw-cetak').html(h);
+            var m = $('#lw-cetak .modal').first();
+            if (m.length) { $('#lw-m').modal('hide'); m.modal('show'); m.on('hidden.bs.modal', function () { $('#lw-cetak').empty(); }); }
+            else if (!$.trim($('#lw-cetak').text())) $('#lw-cetak').empty();
+        }).fail(function (x) { $('#lw-cetak').empty(); alert('Cetakan tidak dapat dibuka (' + x.status + ').'); });
+    }
+    $(document).on('click', '.lw-ct', function (e) {
+        e.stopPropagation();
+        var r = ROWS[$(this).data('r')]; if (r && r.cetak) cetakUlang(r.cetak[$(this).data('j')]);
+    });
+
+    /* ---------- cetak report (v25): kop & footer seperti dokumen After Sales ---------- */
+    var CSS_CETAK = '@page{size:A4 landscape;margin:8mm 9mm 10mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;font-size:9.5px;color:#000;margin:0}'
+        + '.kop{margin-bottom:8px}.kop .logo{text-align:center;height:15mm}.kop .logo img{height:15mm}.kop .baris{display:flex;justify-content:space-between;align-items:flex-end;margin-top:3mm;border-bottom:2px solid #000;padding-bottom:4px}'
+        + '.kop .pt{text-align:left;font-size:10.5px;line-height:1.35}.kop .pt b{font-family:"Corporate A","Times New Roman",Georgia,serif;font-weight:400;font-size:16px;display:block;margin-bottom:2px}.kop .pt .merah{color:#d0021b}'
+        + '.kop .judul b{font-size:14px;display:block}.kop .judul span{font-size:9.5px;color:#333}'
+        + '.kpi{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:6px}.kpi>div{border:1px solid #999;border-radius:4px;padding:3px 6px}.kpi small{display:block;font-size:8.5px;color:#444}.kpi b{display:block;font-size:12px}.kpi em{font-style:normal;font-size:8px;color:#555}'
+        + 'table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:2.5px 4px;vertical-align:top}th{background:#e9eef3;font-size:8.5px;text-transform:uppercase;text-align:left}thead{display:table-header-group}tr{page-break-inside:avoid}'
+        + '.num{text-align:right;white-space:nowrap}tfoot td{font-weight:700;background:#f2f4f7}.lw-sub{color:#444;font-size:8.5px}.lw-cek{color:#b45309}.lw-merah{color:#b91c1c;font-weight:600}'
+        + '.lw-st{display:inline-block;font-size:8.5px;font-weight:600;padding:0 5px;border-radius:8px;background:#eef0f3}.lw-bar{position:relative;height:11px;min-width:60px;background:#eee;border-radius:6px;overflow:hidden}.lw-bar span{position:absolute;left:0;top:0;bottom:0;background:#0e7c86;opacity:.8}.lw-bar em{position:relative;font-style:normal;font-size:8px;padding-left:3px}'
+        + '.ttd{display:flex;justify-content:flex-end;gap:40px;margin-top:14px;page-break-inside:avoid}.ttd div{width:55mm;text-align:center}.ttd span{display:block;margin-top:36px;border-top:1px solid #000}'
+        + '.foot{margin-top:8px}.foot img{width:100%;display:block}.ket{font-size:8.5px;color:#444;margin-top:4px}'
+        + '@media screen{body{padding:50px 14px 14px;background:#e9edf2}.lembar{background:#fff;padding:8mm;max-width:297mm;margin:0 auto;box-shadow:0 2px 10px rgba(0,0,0,.12)}.bar{position:fixed;top:0;left:0;right:0;background:#0f172a;color:#fff;padding:9px 14px;font:13px "Segoe UI",Arial;z-index:9}.bar button{background:#0e7c86;color:#fff;border:0;padding:6px 14px;border-radius:6px;font-weight:600;cursor:pointer}}@media print{.bar{display:none}}';
+    function teksFilter() {
+        var fm = document.getElementById('lw-f'), b = [];
+        var tgl = function (v) { return v ? v.split('-').reverse().join('/') : ''; };
+        b.push('Periode ' + tgl(fm.dari.value) + ' s/d ' + tgl(fm.sampai.value));
+        ['lokasi', 'status', 'kontak'].forEach(function (n) { var el = fm[n]; if (el && el.value) b.push(el.options[el.selectedIndex].text); });
+        if (fm.q && fm.q.value) b.push('Cari: "' + fm.q.value + '"');
+        if ($('#lw-hanyacek').is(':checked')) b.push('hanya yang perlu dicek');
+        return b.join(' · ');
+    }
+    function cetakReport() {
+        if ($('#lw-semua').is(':visible')) $('#lw-semua').trigger('click');
+        setTimeout(function () {
+            var pane = $('.lw-pane.aktif'), rekap = pane.data('p') === 'rekap';
+            var t = pane.find('table.lw-t').first().clone();
+            t.find('.lw-noprint').remove(); t.removeAttr('class').find('[id]').removeAttr('id');
+            var kop = $($('#lw-kop-tpl').html()); kop.find('.kop-sub').text(teksFilter() + (rekap ? ' · Rekap: ' + $('#lw-rk button.aktif').text() : ''));
+            var kpi = $('<div class="kpi"></div>').html($('#lw-kpi').html()); kpi.find('[id]').removeAttr('id');
+            var user = <?php echo json_encode((string) $this->session->userdata('full_name')); ?>;
+            var w = window.open('', '_blank');
+            if (!w) { alert('Izinkan pop-up untuk mencetak report.'); return; }
+            w.document.write('<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + esc(D.judul) + '</title><style>' + CSS_CETAK + '</style></head><body>'
+                + '<div class="bar"><button onclick="window.print()">Cetak</button> &nbsp; A4 landscape</div><div class="lembar">'
+                + $('<div>').append(kop).html() + $('<div>').append(kpi).html() + $('<div>').append(t).html()
+                + '<div class="ttd"><div>Dibuat oleh<span>' + esc(user) + '</span></div><div>Mengetahui<span>( ........................ )</span></div></div>'
+                + '<div class="ket">Dicetak ' + new Date().toLocaleString('id-ID') + '.</div>'
+                + $('#lw-foot-tpl').html() + '</div></body></html>');
+            w.document.close();
+            var go = function () { w.focus(); w.print(); }, im = w.document.images, n = im.length, k = 0;
+            if (!n) setTimeout(go, 250); else for (var i = 0; i < n; i++) { if (im[i].complete) { if (++k === n) setTimeout(go, 250); } else im[i].onload = im[i].onerror = function () { if (++k === n) setTimeout(go, 250); }; }
+        }, 150);
+    }
+    $('#lw-print').on('click', cetakReport);
+
     function f() { var o = {}; $.each($('#lw-f').serializeArray(), function (i, x) { o[x.name] = x.value; }); return o; }
     function dataTampil() { var r = ROWS; if ($('#lw-hanyacek').is(':checked')) r = r.filter(function (x) { return x.cek; }); return r; }
 
@@ -133,14 +219,14 @@ $(function () {
     function daftar() {
         var R = dataTampil().slice();
         if (urut) { var c = D.kolom[urut]; R.sort(function (a, b) { var x = a[c[0]], y = b[c[0]]; var r = (typeof x === 'number' || typeof y === 'number') ? (+x || 0) - (+y || 0) : String(x || '').localeCompare(String(y || '')); return naik ? r : -r; }); }
-        $('#lw-h').html('<tr>' + D.kolom.map(function (c, i) { return '<th data-i="' + i + '" class="' + (['num', 'rp', 'umur'].indexOf(c[2]) > -1 ? 'num ' : '') + (urut === i ? 'urut' + (naik ? ' naik' : '') : '') + '">' + esc(c[1]) + '</th>'; }).join('') + '</tr>');
+        $('#lw-h').html('<tr>' + D.kolom.map(function (c, i) { return '<th data-i="' + i + '" class="' + (['num', 'rp', 'umur'].indexOf(c[2]) > -1 ? 'num ' : '') + (urut === i ? 'urut' + (naik ? ' naik' : '') : '') + '">' + esc(c[1]) + '</th>'; }).join('') + (CETAK ? '<th class="lw-noprint" style="cursor:default">Cetak ulang</th>' : '') + '</tr>');
         var tampil = R.slice(0, batas), h = '';
-        $.each(tampil, function (i, r) { h += '<tr data-i="' + ROWS.indexOf(r) + '">' + D.kolom.map(function (c) { return sel(c, r); }).join('') + '</tr>'; });
-        $('#lw-b').html(h || '<tr><td colspan="' + D.kolom.length + '" class="text-center text-muted py-4">Tidak ada data pada filter ini.</td></tr>');
+        $.each(tampil, function (i, r) { var ix = ROWS.indexOf(r); h += '<tr data-i="' + ix + '">' + D.kolom.map(function (c) { return sel(c, r); }).join('') + (CETAK ? '<td class="lw-noprint nw">' + tombolCetak(r, ix, 'btn-xs') + '</td>' : '') + '</tr>'; });
+        $('#lw-b').html(h || '<tr><td colspan="' + NK + '" class="text-center text-muted py-4">Tidak ada data pada filter ini.</td></tr>');
         var ft = '<tr>' + D.kolom.map(function (c, i) {
             if (i === 0) return '<td>Total (' + n(R.length, 0) + ')</td>';
             if (['num', 'rp'].indexOf(c[2]) > -1 && c[0] !== 'harga') { var s = R.reduce(function (a, x) { return a + (+x[c[0]] || 0); }, 0); return '<td class="num">' + (c[2] === 'rp' ? rp(s) : n(s)) + '</td>'; }
-            return '<td></td>'; }).join('') + '</tr>';
+            return '<td></td>'; }).join('') + (CETAK ? '<td class="lw-noprint"></td>' : '') + '</tr>';
         $('#lw-ft').html(R.length ? ft : '');
         $('#lw-info').text(R.length > batas ? 'Menampilkan ' + n(batas, 0) + ' dari ' + n(R.length, 0) + ' baris.' : n(R.length, 0) + ' baris · klik baris untuk rincian, klik judul kolom untuk mengurutkan.');
         $('#lw-semua').toggleClass('d-none', R.length <= batas);
@@ -162,9 +248,9 @@ $(function () {
         $('#rk-ft').html(rows.length ? '<tr><td>Total</td><td class="num">' + n(tot.dok, 0) + '</td>' + D.jumlah.map(function (j) { return '<td class="num">' + (/nilai|bruto|diskon/.test(j) ? rp(tot[j]) : n(tot[j])) + '</td>'; }).join('') + '<td></td></tr>' : '');
     }
     function muat() {
-        $('#lw-b').html('<tr><td colspan="' + D.kolom.length + '" class="text-muted">Memuat…</td></tr>');
+        $('#lw-b').html('<tr><td colspan="' + NK + '" class="text-muted">Memuat…</td></tr>');
         $.getJSON(BASE + 'data', f()).done(function (d) { ROWS = d.rows || []; REKAP = d.rekap || {}; batas = 300; kartu(); daftar(); rekap(); })
-            .fail(function (x) { $('#lw-b').html('<tr><td colspan="' + D.kolom.length + '" class="text-danger">Gagal memuat: ' + esc((x.responseJSON && x.responseJSON.pesan) || x.statusText) + '</td></tr>'); });
+            .fail(function (x) { $('#lw-b').html('<tr><td colspan="' + NK + '" class="text-danger">Gagal memuat: ' + esc((x.responseJSON && x.responseJSON.pesan) || x.statusText) + '</td></tr>'); });
     }
     $('#lw-cari').on('click', muat);
     $('#lw-f').on('change', 'select, input[type=date]', muat);
@@ -180,6 +266,7 @@ $(function () {
     $('#lw-b').on('click', 'tr[data-i]', function () {
         var r = ROWS[$(this).data('i')]; if (!r) return;
         $('#lw-m-j').text((r.no || '') + (r.nama ? ' — ' + r.nama : (r.kontak ? ' — ' + r.kontak : '')));
+        $('#lw-m-cetak').html(CETAK ? tombolCetak(r, $(this).data('i'), 'btn-sm') : '');
         $('#lw-m-menu').attr('href', TOP.siteUrl + D.menu + (D.menu.indexOf('kartu_stok') > -1 ? '?part=' + encodeURIComponent(r.no) : ''));
         $('#lw-m-b').html('<div class="text-muted">Memuat…</div>'); $('#lw-m').modal('show');
         $.getJSON(BASE + 'detail', $.extend(f(), { id: r.id })).done(function (d) {

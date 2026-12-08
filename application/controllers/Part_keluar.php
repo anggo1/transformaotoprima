@@ -9,6 +9,7 @@ class Part_keluar extends MY_Controller
 		parent::__construct();
 		$this->load->model(array('warehouse/Mod_part_keluar'));
 		$this->load->helper('tgl_indo_helper');
+		$this->load->library('gudang');
 	}
 
 	public function index()
@@ -17,8 +18,11 @@ class Part_keluar extends MY_Controller
 		$data['judul'] 		= "Barang Keluar";
 		$this->load->helper('url');
 		$data['dataSupplier'] = $this->Mod_part_keluar->select_supplier();
-        $data['dataKategori'] = $this->Mod_part_keluar->select_kategori();
-        $data['dataKota'] = $this->Mod_part_keluar->get_kota();
+		$data['dataKategori'] = $this->Mod_part_keluar->select_kategori();
+		$data['dataKota'] = $this->Mod_part_keluar->get_kota();
+		// nomor transaksi unik per halaman (bukan nomor SJ) agar dua user yang input bersamaan tidak tercampur
+		$data['idKeluar'] = $this->Mod_part_keluar->id_baru();
+		$data['saranSj'] = $this->gudang->saran_no_sj();
 		$this->template->load('layoutbackend', 'warehouse/part_keluar', $data);
 	}
 
@@ -27,35 +31,15 @@ class Part_keluar extends MY_Controller
 		ini_set('memory_limit', '512M');
 		set_time_limit(3600);
 		$list = $this->Mod_part_keluar->get_datatables();
-        $idlevel = $this->session->userdata['id_level'];
-        $idlokasi = $this->session->userdata['lokasi'];
+		$sf = $this->gudang->suffix();
 		$data = array();
-		$no = $_POST['start'];
 		foreach ($list as $p) {
-			$no++;
 			$row = array();
 			$row[] = $p->id_part;
 			$row[] = $p->no_part;
 			$row[] = $p->nama_part;
-			
 			$row[] = $p->satuan;
-			 if ($idlokasi =='Cibitung'){
-                    $row[] = $p->stok_cbt;
-                    $row[] = $p->hrg_net_cbt;
-                    //$row[] = $p->lok_cbt;
-                    $row[] = nf($p->hrg_net_cbt);
-                }elseif ($idlokasi=='Jakarta'){
-                        $row[] = $p->stok_jkt;
-                        $row[] = $p->hrg_net_jkt;
-                        //$row[] = $p->lok_jkt;
-                    $row[] = nf($p->hrg_net_jkt);
-                }elseif ($idlokasi=='Surabaya'){
-                            $row[] = $p->stok_sby;
-                            $row[] = $p->hrg_net_sby;
-                            //$row[] = $p->lok_sby;
-                    		$row[] = nf($p->hrg_net_sby);
-							}
-			$row[] = $p->id_part;
+			$row[] = $sf !== '' ? $p->{'stok_' . $sf} : 0;
 			$data[] = $row;
 		}
 
@@ -65,7 +49,6 @@ class Part_keluar extends MY_Controller
 			"recordsFiltered" => $this->Mod_part_keluar->count_filtered(),
 			"data" => $data,
 		);
-		//output to json format
 		echo json_encode($output);
 	}
 	public function cariKode($id)
@@ -73,84 +56,121 @@ class Part_keluar extends MY_Controller
 		$data = $this->Mod_part_keluar->get_part($id);
 		echo json_encode($data);
 	}
+	/** tambah satu part ke daftar (harga & stok diambil dari master, bukan dari browser) */
 	public function prosesDetailInput()
 	{
-		
-		$data 	= $this->input->post();
-		$data['dataPo'] = $this->Mod_part_keluar->insert_part($data);
-		
-		echo json_encode($data);
+		$id_keluar = trim((string) $this->input->post('id_keluar'));
+		$no_part = trim((string) $this->input->post('no_part'));
+		if ($id_keluar === '' || $no_part === '') $this->json(array('status' => false, 'pesan' => 'Data part tidak lengkap.'));
+		if ($this->Mod_part_keluar->sudah_disimpan($id_keluar)) $this->json(array('status' => false, 'pesan' => 'Transaksi ini sudah disimpan. Klik Data Baru.'));
+		$r = $this->Mod_part_keluar->insert_part($id_keluar, $no_part, $this->input->post('tgl_keluar'));
+		$this->json(array('status' => $r === true, 'pesan' => $r === true ? '' : $r));
+	}
+	/** ambil part dari estimasi penawaran (lampiran SJ Non PO = penawaran) */
+	public function ambilPenawaran()
+	{
+		$id_keluar = trim((string) $this->input->post('id_keluar'));
+		$id_pen = trim((string) $this->input->post('id_penawaran'));
+		if ($id_keluar === '' || $id_pen === '') $this->json(array('status' => false, 'pesan' => 'Pilih penawaran.'));
+		if ($this->Mod_part_keluar->sudah_disimpan($id_keluar)) $this->json(array('status' => false, 'pesan' => 'Transaksi ini sudah disimpan. Klik Data Baru.'));
+		$o = $this->Mod_part_keluar->ambil_penawaran($id_keluar, $id_pen, $this->input->post('tgl_keluar'));
+		$this->json($o);
 	}
 	public function updateHarga()
 	{
-        $id = $_POST['id'];
-        $hrg_part = $_POST['hrg_part'];
-		$data['dataPart'] = $this->Mod_part_keluar->update_harga($id,$hrg_part);
+		$id = $_POST['id'];
+		$hrg_part = Gudang::angka($_POST['hrg_part']);
+		$this->Mod_part_keluar->update_harga($id, $hrg_part);
+		$this->json(array('status' => true));
 	}
 	public function updateJumlah()
 	{
-        $id = $_POST['id'];
-        $jml_part = $_POST['jml_part'];
-		$data['dataPart'] = $this->Mod_part_keluar->update_jml($id,$jml_part);
+		$id = $this->input->post('id');
+		$jml = Gudang::angka($this->input->post('jml_part'));
+		if ($jml < 0) $jml = 0;
+		$this->Mod_part_keluar->update_jml($id, $jml);
+		$this->json(array('status' => true));
 	}
 	public function prosesKeluar()
 	{
-        $idlokasi = $this->session->userdata['lokasi'];
-		$this->form_validation->set_rules('tgl_keluar', 'Tanggal Keluar', 'trim|required');
-		$data 	= $this->input->post();
-		$kode_keluar = $data['id_keluar'];
-		//$no_keluar = $data['id_keluar'];
-		if ($this->form_validation->run() == TRUE) {
-			$result = $this->input->post();
-			$date2 = $data['tgl_keluar'];
-			$tgl2 = explode('-', $date2);
-			$tgl_fix = $tgl2[2] . "-" . $tgl2[1] . "-" . $tgl2[0] . "";
-			$sekarang = date('Y/m/d');
-			
-			$divisi = $data['divisi'];	
-			$id_div = '';			
-			$nama_div='';
-			if(!empty($divisi)){
-				$divisi = $data['divisi'];
-				$div = explode('|', $divisi);
-				$id_div = $div[0];
-				$nama_div = $div[1];
-			}
-				$data = array(
-				'kode_keluar' 	=> $data['kode_keluar'],
-				'id_keluar' 	=> $data['id_keluar'],
-				'tgl_keluar' 	=> $tgl_fix,
-				'tujuan'		=> $data['tujuan'],
-				'lokasi'		=> $idlokasi,
-				'no_spk'		=> "NON",
-				'keterangan'	=> $data['ket_surat'],
-				'user'   		=> $data['user'],
-				'no_po_cus'   	=> $data['no_po_cus'],
-				'alamat'   		=> $data['alamat'],
-				'divisi'   		=> $id_div,
-				'nama_divisi'   => $nama_div
-			);
-		
-				$data['dataKeluar'] = $this->db->insert('tbl_wh_part_keluar', $data);
-				$data 		= $this->input->post();
-				$no_part 	= $this->input->post('no_part');
-				$nama_part 	= $this->input->post('nama_part');
-				$qty_keluar = $this->input->post('qty_keluar');
-				$this->Mod_part_keluar->insertGlobal($kode_keluar, $data,$no_part,$nama_part,$qty_keluar);
-				
-			if ($result > 0) {
-				$out['dataKeluar'] = $kode_keluar;
-				$out['status'] = '';
-				$out['msg'] = show_ok_msg('Data  ditambahkan!', '20px');
-			} else {
-				$out['status'] = '';
-				$out['msg'] = show_del_msg('Filed !', '20px');
-			}
-		} else {
-			$out['status'] = 'form';
-			$out['msg'] = show_err_msg(validation_errors());
+		$idlokasi = $this->session->userdata['lokasi'];
+		$p = $this->input->post();
+		$id_keluar = trim((string) ($p['id_keluar'] ?? ''));
+		$tgl = Gudang::tgl_db($p['tgl_keluar'] ?? '');
+		$no_sj = trim((string) ($p['no_sj'] ?? ''));
+		$err = array();
+		if ($id_keluar === '') $err[] = 'Nomor transaksi kosong, muat ulang halaman.';
+		if ($tgl === '') $err[] = 'Tanggal keluar wajib diisi (dd-mm-yyyy).';
+		if (trim((string) ($p['tujuan'] ?? '')) === '') $err[] = 'Tujuan / customer wajib diisi.';
+		if ($this->gudang->suffix() === '') $err[] = 'Lokasi user belum diatur.';
+		if ($id_keluar !== '' && $this->Mod_part_keluar->sudah_disimpan($id_keluar)) $err[] = 'Transaksi ini sudah disimpan sebelumnya. Klik Data Baru.';
+		$e = $this->gudang->cek_no_sj($no_sj);
+		if ($e !== '') $err[] = $e;
+
+		// qty dari form (id detail => qty) ditimpakan ke daftar part yang tersimpan
+		$qtyForm = array();
+		$ids = (array) ($p['id_detail'] ?? array());
+		$qs = (array) ($p['qty_keluar'] ?? array());
+		foreach ($ids as $i => $idd) $qtyForm[(int) $idd] = Gudang::angka($qs[$i] ?? 0);
+		$detail = $id_keluar !== '' ? $this->Mod_part_keluar->detail_raw($id_keluar) : array();
+		if ( ! $detail) $err[] = 'Belum ada part yang dipilih.';
+		$perPart = array(); $kosong = array();
+		foreach ($detail as $d) {
+			$q = isset($qtyForm[(int) $d->id]) ? $qtyForm[(int) $d->id] : Gudang::angka($d->jumlah);
+			$d->qty = $q;
+			if ($q <= 0) { $kosong[] = $d->no_part; continue; }
+			$np = trim($d->no_part);
+			$perPart[$np] = ($perPart[$np] ?? 0) + $q;
 		}
-		echo json_encode($out);
+		if ($kosong) $err[] = 'Qty keluar masih 0 untuk: ' . implode(', ', $kosong) . '. Isi qty atau hapus barisnya.';
+		if ( ! $err) {
+			$s = $this->gudang->cek_stok($perPart);
+			if ($s) $err[] = 'Stok tidak cukup: ' . implode('; ', $s);
+		}
+		if ($err) $this->json(array('status' => 'form', 'msg' => show_err_msg(implode('<br>', $err)), 'pesan' => implode("\n", $err)));
+
+		$id_div = ''; $nama_div = '';
+		if ( ! empty($p['divisi']) && strpos($p['divisi'], '|') !== false) list($id_div, $nama_div) = explode('|', $p['divisi'], 2);
+		$header = array(
+			'kode_keluar' 	=> $this->Mod_part_keluar->kode_baru($tgl),
+			'id_keluar' 	=> $id_keluar,
+			'tgl_keluar' 	=> $tgl,
+			'tujuan'		=> trim((string) $p['tujuan']),
+			'lokasi'		=> $idlokasi,
+			'no_spk'		=> "NON",
+			'keterangan'	=> (string) ($p['ket_surat'] ?? ''),
+			'user'   		=> $this->session->userdata('full_name'),
+			'no_po_cus'   	=> trim((string) ($p['no_po_cus'] ?? '')),
+			'alamat'   		=> trim((string) ($p['alamat'] ?? '')),
+			'faktur'		=> trim((string) ($p['faktur'] ?? '')),
+			'divisi'   		=> $id_div,
+			'nama_divisi'   => $nama_div,
+		);
+		foreach (array('no_sj' => $no_sj, 'id_penawaran' => trim((string) ($p['id_penawaran'] ?? '')), 'kirim_via' => trim((string) ($p['kirim_via'] ?? '')),
+			'kontak' => trim((string) ($p['kontak'] ?? '')), 'telp' => trim((string) ($p['telp'] ?? ''))) as $k => $v)
+			if ($this->db->field_exists($k, 'tbl_wh_part_keluar')) $header[$k] = $v;
+
+		$this->db->trans_start();
+		$this->db->insert('tbl_wh_part_keluar', $header);
+		foreach ($detail as $d) {
+			$stokAwal = $this->gudang->stok($d->no_part);
+			$this->db->where('id', $d->id)->update('tbl_wh_detail_part_keluar', array(
+				'jumlah' => $d->qty, 'tgl_keluar' => $tgl, 'lokasi' => $idlokasi, 'user' => $this->session->userdata('full_name'),
+				'total_harga' => round((float) $d->hrg_part * $d->qty), 'stok_akhir' => $stokAwal - $d->qty,
+				'divisi' => $id_div, 'nama_divisi' => $nama_div));
+		}
+		$this->gudang->kurangi_stok($perPart);
+		if ($header['id_penawaran'] ?? '') {
+			$up = array('status_po' => 'Y');
+			if ($this->db->field_exists('no_do', 'tbl_wh_estimasi_penawaran')) $up['no_do'] = $no_sj;
+			$this->db->where('id_estimasi_penawaran', $header['id_penawaran'])->update('tbl_wh_estimasi_penawaran', $up);
+		}
+		$this->db->trans_complete();
+
+		if ($this->db->trans_status() === false) {
+			$this->json(array('status' => 'form', 'msg' => show_err_msg('Gagal menyimpan ke database, coba lagi.'), 'pesan' => 'Gagal menyimpan ke database, coba lagi.'));
+		}
+		$this->json(array('status' => '', 'dataKeluar' => $id_keluar, 'no_sj' => $no_sj, 'msg' => show_ok_msg('Data ditambahkan!', '20px')));
 	}
 	public function tampilDetail()
 	{
@@ -166,13 +186,9 @@ class Part_keluar extends MY_Controller
 	}
 	public function deleteDetail()
 	{
-		$id = $_POST['id'];
-		$stok = $_POST['stok'];
-		$status = $_POST['status'];
-		$kodePart = $_POST['kodePart'];
-		$result = $this->Mod_part_keluar->deleteDetail_keluar($id,$stok,$status,$kodePart);
+		$id = $this->input->post('id');
+		$result = $this->Mod_part_keluar->deletepartDetail($id);
 		if ($result > 0) {
-			//$out['datakode']=$kodeBaru;
 			$out['status'] = '';
 			$out['msg'] = show_del_msg('Deleted', '10px');
 		} else {
@@ -183,16 +199,38 @@ class Part_keluar extends MY_Controller
 	}
 	public function deletepartDetail()
 	{
-		$id = $_POST['id'];
-		$data['dataPo']  = $this->Mod_part_keluar->deletepartDetail($id);
+		$id = $this->input->post('id');
+		$this->Mod_part_keluar->deletepartDetail($id);
+		$this->json(array('status' => true));
 	}
+	/** cetak Surat Jalan / Delivery Order */
 	public function cetak()
 	{
-		$id 				= $_POST['id'];
-		$data['dataPart'] = $this->Mod_part_keluar->select_by_id($id);
-		$data['detailPart'] = $this->Mod_part_keluar->select_detail($id);
-
-		echo show_my_print('warehouse/modals/modal_cetak_part', 'cetak-keluar', $data, ' modal-xl');
+		$id = $this->input->post('id');
+		$hd = $this->Mod_part_keluar->select_by_id($id);
+		$k = $hd ? $hd[0] : null;
+		if ( ! $k) { echo '<script>Swal.fire({icon:"error",title:"Data surat jalan tidak ditemukan"});</script>'; return; }
+		$items = array();
+		foreach ($this->Mod_part_keluar->select_detail_cetak($id) as $d)
+			$items[] = array('no_part' => $d->no_part, 'nama' => $d->nama_part, 'qty' => $d->jumlah,
+				'uom' => $d->nama_satuan ?: $d->satuan, 'remark' => $d->ket_part ?? '');
+		$pen = null;
+		if ( ! empty($k->id_penawaran))
+			$pen = $this->db->get_where('tbl_wh_estimasi_penawaran', array('id_estimasi_penawaran' => $k->id_penawaran), 1)->row();
+		echo $this->gudang->cetak_do(array(
+			'no_sj' => ! empty($k->no_sj) ? $k->no_sj : $k->id_keluar,
+			'tgl' => $k->tgl_keluar,
+			'kepada' => $k->tujuan,
+			'alamat' => $k->alamat,
+			'via' => $k->kirim_via ?? '',
+			'kontak' => $k->kontak ?? '',
+			'telp' => $k->telp ?? '',
+			'sales_order' => $pen ? $pen->kode_pesan : '',
+			'po_no' => $k->no_po_cus,
+			'gudang' => $k->user,
+			'lokasi' => $k->lokasi,
+			'items' => $items,
+		), 'cetak-keluar');
 	}
 	public function cetak_bon()
 	{

@@ -279,9 +279,10 @@ class Mod_lapwh extends CI_Model
             $d = isset($D[$h->id_keluar]) ? $D[$h->id_keluar] : null;
             $tuj = trim((string) $h->tujuan);
             $jenis = preg_match('/oper\s*stock|operstock|mutasi|antar/i', $tuj) ? 'Antar gudang' : ($h->no_pk ? 'PK / Body repair' : 'Umum / divisi');
-            $out[] = array('id' => 'KU:' . $h->id_keluar, 'no' => $h->id_keluar, 'tgl' => $h->tgl_keluar, 'jenis' => $jenis, 'kontak' => $tuj !== '' ? $tuj : '(tanpa tujuan)',
+            $sjKu = isset($h->no_sj) && trim((string) $h->no_sj) !== '' && $h->no_sj !== $h->id_keluar ? trim($h->no_sj) : '';
+            $out[] = array('id' => 'KU:' . $h->id_keluar, 'no' => $h->id_keluar, 'tgl' => $h->tgl_keluar, 'jenis' => $jenis, 'kontak' => $tuj !== '' ? $tuj : '(tanpa tujuan)', 'sj' => $sjKu,
                 'divisi' => (string) ($h->nama_divisi ?: ($d ? $d->divisi : '')), 'lokasi' => self::lok($h->lokasi ?: ($d ? $d->lok : '')),
-                'ref' => trim(implode(' · ', array_filter(array($h->no_pk ? 'PK ' . $h->no_pk : '', $h->no_body ? 'Body ' . $h->no_body : '', $h->no_spk ? 'SPK ' . $h->no_spk : '', $h->no_po_cus ? 'PO ' . $h->no_po_cus : '')))),
+                'ref' => trim(implode(' · ', array_filter(array($sjKu !== '' ? 'SJ ' . $sjKu : '', $h->no_pk ? 'PK ' . $h->no_pk : '', $h->no_body ? 'Body ' . $h->no_body : '', $h->no_spk ? 'SPK ' . $h->no_spk : '', $h->no_po_cus ? 'PO ' . $h->no_po_cus : '')))),
                 'item' => $d ? (int) $d->item : 0, 'qty' => $d ? (float) $d->qty : 0, 'nilai' => $d ? (float) $d->nilai : 0, 'pembuat' => (string) $h->user, 'keterangan' => (string) $h->keterangan,
                 'cek' => implode(', ', array_filter(array( ! $d ? 'Tanpa item' : '', $d && $d->nol ? $d->nol . ' item qty 0' : '', $d && $d->tanpa ? $d->tanpa . ' item tanpa harga' : '', $tuj === '' || preg_match('/^test$/i', $tuj) ? 'Tujuan kosong / test' : ''))));
         }
@@ -289,7 +290,7 @@ class Mod_lapwh extends CI_Model
         if ($this->ada('tbl_wh_detail_part_keluar_po')) {
             foreach ($this->db->query('SELECT d.kode_keluar, MIN(d.tgl_keluar) tgl, COUNT(*) item, SUM(d.jumlah) qty, SUM(d.jumlah * d.harga) nilai, MAX(d.lokasi) lok, MAX(h.nama_cus) cus, MAX(h.kode_cus) kc, MAX(h.kode_po) po, MAX(h.no_sj) sj, MAX(h.pengguna) u, MAX(h.keterangan) ket
                 FROM tbl_wh_detail_part_keluar_po d LEFT JOIN tbl_wh_part_keluar_po h ON h.kode_keluar = d.kode_keluar WHERE d.tgl_keluar BETWEEN ? AND ? GROUP BY d.kode_keluar', array($f['dari'], $f['sampai']))->result() as $r)
-                $out[] = array('id' => 'KPO:' . $r->kode_keluar, 'no' => $r->kode_keluar, 'tgl' => $r->tgl, 'jenis' => 'PO customer', 'kontak' => $r->cus ?: $r->kc, 'divisi' => '', 'lokasi' => self::lok($r->lok),
+                $out[] = array('id' => 'KPO:' . $r->kode_keluar, 'no' => $r->kode_keluar, 'tgl' => $r->tgl, 'jenis' => 'PO customer', 'kontak' => $r->cus ?: $r->kc, 'divisi' => '', 'lokasi' => self::lok($r->lok), 'sj' => (string) $r->sj,
                     'ref' => trim(implode(' · ', array_filter(array($r->po ? 'PO ' . $r->po : '', $r->sj ? 'SJ ' . $r->sj : '')))), 'item' => (int) $r->item, 'qty' => (float) $r->qty, 'nilai' => (float) $r->nilai,
                     'pembuat' => (string) $r->u, 'keterangan' => (string) $r->ket, 'cek' => '');
         }
@@ -297,16 +298,21 @@ class Mod_lapwh extends CI_Model
         if ($this->ada('tbl_wh_detail_part_keluar_service')) {
             $cusWo = array();
             if ($this->ada('tbl_after_sales')) foreach ($this->db->query('SELECT wo_no, MAX(customer_name) n FROM tbl_after_sales GROUP BY wo_no')->result() as $r) $cusWo[$r->wo_no] = $r->n;
+            $hdWo = array();
+            if ($this->ada('tbl_wh_part_keluar_service')) foreach ($this->db->query('SELECT kode_keluar, MAX(no_sj) sj, MAX(pengguna) u FROM tbl_wh_part_keluar_service GROUP BY kode_keluar')->result() as $x) $hdWo[$x->kode_keluar] = $x;
             foreach ($this->db->query("SELECT kode_keluar, MIN(tgl_keluar) tgl, MAX(wo_no) wo, COUNT(*) item, SUM(IF(jml_keluar > 0, jml_keluar, jumlah)) qty, SUM(IF(jml_keluar > 0, jml_keluar, jumlah) * harga) nilai, MAX(lokasi) lok
-                FROM tbl_wh_detail_part_keluar_service WHERE tgl_keluar BETWEEN ? AND ? GROUP BY kode_keluar", array($f['dari'], $f['sampai']))->result() as $r)
+                FROM tbl_wh_detail_part_keluar_service WHERE tgl_keluar BETWEEN ? AND ? GROUP BY kode_keluar", array($f['dari'], $f['sampai']))->result() as $r) {
+                $sjW = isset($hdWo[$r->kode_keluar]) ? trim((string) $hdWo[$r->kode_keluar]->sj) : '';
                 $out[] = array('id' => 'KWO:' . $r->kode_keluar, 'no' => $r->kode_keluar, 'tgl' => $r->tgl, 'jenis' => 'WO service', 'kontak' => isset($cusWo[$r->wo]) ? $cusWo[$r->wo] : 'WO ' . $r->wo, 'divisi' => 'After Sales',
-                    'lokasi' => self::lok($r->lok), 'ref' => 'WO ' . $r->wo, 'item' => (int) $r->item, 'qty' => (float) $r->qty, 'nilai' => (float) $r->nilai, 'pembuat' => '', 'keterangan' => '', 'cek' => '');
+                    'lokasi' => self::lok($r->lok), 'sj' => $sjW, 'ref' => trim('WO ' . $r->wo . ($sjW !== '' ? ' · SJ ' . $sjW : '')), 'item' => (int) $r->item, 'qty' => (float) $r->qty, 'nilai' => (float) $r->nilai,
+                    'pembuat' => isset($hdWo[$r->kode_keluar]) ? (string) $hdWo[$r->kode_keluar]->u : '', 'keterangan' => '', 'cek' => '');
+            }
         }
         $o = array();
         foreach ($out as $r) {
             if ($f['lokasi'] !== '' && $r['lokasi'] !== $f['lokasi']) continue;
             if ($f['status'] !== '' && $r['jenis'] !== $f['status']) continue;
-            if ( ! self::cocok($f['q'], array($r['no'], $r['kontak'], $r['ref'], $r['divisi'], $r['keterangan'], $r['pembuat']))) continue;
+            if ( ! self::cocok($f['q'], array($r['no'], $r['kontak'], $r['ref'], $r['divisi'], $r['keterangan'], $r['pembuat'], $r['sj'] ?? ''))) continue;
             $o[] = $r;
         }
         usort($o, function ($a, $b) { return strcmp($b['tgl'] . $b['no'], $a['tgl'] . $a['no']); });
@@ -375,6 +381,96 @@ class Mod_lapwh extends CI_Model
         return $o;
     }
 
+    /* ==================== Dokumen & cetak ulang (v18) ==================== */
+    private static $JENIS_DOK = array('KU' => 'Surat Jalan Non PO', 'KPO' => 'Surat Jalan PO', 'KWO' => 'Surat Jalan WO', 'PEN' => 'Estimasi Penawaran',
+        'POM' => 'PO Masuk', 'PO' => 'Purchase Order', 'PRO' => 'Part Order', 'MSK' => 'Penerimaan Barang', 'RTR' => 'Barang Return');
+
+    private function dokumen(array $f)
+    {
+        $g = $f; $g['status'] = ''; $g['kontak'] = '';
+        $mau = $f['status'];
+        $pakai = function ($kode) use ($mau) { return $mau === '' || $mau === self::$JENIS_DOK[$kode]; };
+        $out = array();
+        if ($pakai('KU') || $pakai('KPO') || $pakai('KWO')) foreach ($this->keluar($g) as $r) {
+            list($k) = explode(':', $r['id']);
+            if ( ! $pakai($k)) continue;
+            $r['jenis'] = self::$JENIS_DOK[$k]; $r['grup'] = 'SJ'; $r['sj'] = $r['sj'] ?? '';
+            $out[] = $r;
+        }
+        $tambah = function ($kode, $rows, $grup) use (&$out) {
+            foreach ($rows as $r) {
+                $r['id'] = $kode . ':' . $r['id']; $r['asal_jenis'] = $r['jenis'] ?? ''; $r['jenis'] = self::$JENIS_DOK[$kode]; $r['grup'] = $grup;
+                $r['sj'] = $r['sj'] ?? ''; $r['qty'] = $r['qty'] ?? 0; $r['lokasi'] = $r['lokasi'] ?? '';
+                if ($kode === 'PEN' && ! empty($r['dokumen'])) $r['ref'] = trim(($r['ref'] ?? '') . ' · ' . $r['dokumen'], ' ·');
+                if (in_array($kode, array('POM', 'PO', 'PRO'), true)) $r['ref'] = trim(($r['pesan'] ?? '') . ' · ' . ($r['status'] ?? ''), ' ·');
+                $out[] = $r;
+            }
+        };
+        if ($pakai('PEN')) $tambah('PEN', $this->penawaran($g), 'PEN');
+        if ($pakai('POM')) $tambah('POM', $this->po_masuk($g), 'PO');
+        if ($pakai('PO')) $tambah('PO', $this->order_supplier('po', $g), 'PO');
+        if ($pakai('PRO')) $tambah('PRO', $this->order_supplier('part_order', $g), 'PO');
+        if ($pakai('MSK')) $tambah('MSK', $this->masuk($g, false), 'MASUK');
+        if ($pakai('RTR')) $tambah('RTR', $this->masuk($g, true), 'MASUK');
+        // gudang
+        if ($f['lokasi'] !== '') $out = array_values(array_filter($out, function ($r) use ($f) { return $r['lokasi'] === '' || $r['lokasi'] === $f['lokasi']; }));
+        // cek nomor surat jalan: kosong / dobel (dibandingkan dengan semua SJ, bukan hanya periode ini)
+        $semua = array();
+        foreach (array('tbl_wh_part_keluar' => 'no_sj', 'tbl_wh_part_keluar_po' => 'no_sj', 'tbl_wh_part_keluar_service' => 'no_sj') as $t => $k)
+            if ($this->ada($t) && $this->db->field_exists($k, $t))
+                foreach ($this->db->query("SELECT UPPER(TRIM($k)) n, COUNT(*) c FROM $t WHERE TRIM($k) <> '' GROUP BY UPPER(TRIM($k))")->result() as $x) $semua[$x->n] = ($semua[$x->n] ?? 0) + (int) $x->c;
+        foreach ($out as $i => $r) {
+            if ($r['grup'] !== 'SJ') continue;
+            $n = strtoupper(trim((string) $r['sj']));
+            $c = array();
+            if ($r['cek'] !== '') $c[] = $r['cek'];
+            if ($n === '') $c[] = 'Tanpa no. surat jalan';
+            elseif (($semua[$n] ?? 0) > 1) $c[] = 'No. SJ dipakai ' . $semua[$n] . '×';
+            $out[$i]['cek'] = implode(', ', $c);
+        }
+        usort($out, function ($a, $b) { return strcmp($b['tgl'] . $b['no'], $a['tgl'] . $a['no']); });
+        return $out;
+    }
+
+    private function dokumen_detail($id, array $f)
+    {
+        list($k, $no) = array_pad(explode(':', $id, 2), 2, '');
+        switch ($k) {
+            case 'KU': case 'KPO': case 'KWO': return $this->keluar_detail($id);
+            case 'PEN': return $this->penawaran_detail($no);
+            case 'POM': return $this->po_masuk($f, $no);
+            case 'PO': return $this->order_supplier_detail('po', $no);
+            case 'PRO': return $this->order_supplier_detail('part_order', $no);
+            case 'MSK': case 'RTR': return $this->masuk_detail($no);
+        }
+        return array();
+    }
+
+    /**
+     * Tombol cetak ulang untuk satu baris report: [[label, url, mode(modal|tab), id], ...]
+     * modal = POST id ke url (cetakan lama berbentuk modal), tab = buka halaman cetak di tab baru.
+     */
+    public function cetak($rep, array $r)
+    {
+        $id = (string) $r['id'];
+        $map = array('po' => 'PO', 'part_order' => 'PRO', 'po_masuk' => 'POM', 'penawaran' => 'PEN', 'penerimaan' => 'MSK', 'retur' => 'RTR');
+        if (isset($map[$rep])) { $k = $map[$rep]; $no = $id; }
+        elseif (in_array($rep, array('pengeluaran', 'dokumen'), true)) list($k, $no) = array_pad(explode(':', $id, 2), 2, '');
+        else return array();
+        $jenisMasuk = $r['asal_jenis'] ?? ($r['jenis'] ?? '');
+        switch ($k) {
+            case 'KU': return array(array('Surat Jalan', 'Part_keluar/cetak', 'modal', $no), array('Bon', 'Part_keluar/cetak_bon', 'modal', $no));
+            case 'KPO': return array(array('Surat Jalan', 'PartKeluarPo/cetak', 'modal', $no), array('Bon', 'PartKeluarPo/cetak_bon', 'modal', $no));
+            case 'KWO': return array(array('Surat Jalan', 'PartKeluarWo/cetak', 'modal', $no));
+            case 'PEN': return array(array('Penawaran', 'EstimasiPenawaran/dokumen/' . rawurlencode($no), 'tab', $no), array('Internal', 'EstimasiPenawaran/cetak_int', 'modal', $no));
+            case 'POM': return array(array('PO Masuk', 'PoMasuk/cetak', 'modal', $no));
+            case 'PO': return array(array('PO', 'PurchaseOrder/cetak', 'modal', $no));
+            case 'PRO': return array(array('Part Order', 'PartOrder/cetak', 'modal', $no));
+            case 'MSK': case 'RTR': return array(array('Penerimaan', $jenisMasuk === 'Dengan PO' ? 'Part_masuk_po/cetak' : 'Part_masuk_npo/cetak', 'modal', $no));
+        }
+        return array();
+    }
+
     /* ==================== API ==================== */
     public function data($rep, array $f)
     {
@@ -386,6 +482,7 @@ class Mod_lapwh extends CI_Model
             case 'retur': return $this->masuk($f, true);
             case 'pengeluaran': return $this->keluar($f);
             case 'perbarang': return $this->perbarang($f);
+            case 'dokumen': return $this->dokumen($f);
         }
         return array();
     }
@@ -399,6 +496,7 @@ class Mod_lapwh extends CI_Model
             case 'penerimaan': case 'retur': return $this->masuk_detail($id);
             case 'pengeluaran': return $this->keluar_detail($id);
             case 'perbarang': return $this->perbarang_detail($id, $f);
+            case 'dokumen': return $this->dokumen_detail($id, $f);
         }
         return array();
     }

@@ -39,7 +39,7 @@ class Mod_estimasi_penawaran extends CI_Model
             $i++;
         }
 
-        if (isset($_POST['order'])) // here order processing
+        if (isset($_POST['order']) && isset($this->column_order[$_POST['order']['0']['column']])) // here order processing
         {
             $this->db->order_by($this->column_order[$_POST['order']['0']['column']], $_POST['order']['0']['dir']);
         } else if (isset($this->order)) {
@@ -145,30 +145,117 @@ class Mod_estimasi_penawaran extends CI_Model
         $this->db->query($sql_detil);
         return $this->db->affected_rows();
     }
+    /**
+     * Tambah part ke penawaran. Harga ditentukan server (bukan dari browser):
+     *  READY  : DNP + margin % (Setting margin di halaman Estimasi Penawaran)
+     *  INDENT : Price List
+     * Price list & DNP disimpan sebagai acuan; diskon dihitung dari harga jual.
+     */
     public function insertDetailPo($data)
     {
-        $datenow = date("Y-m-d");
-        $id=$data['id_estimasi_penawaran'];
-		$harga=$data['harga_baru'];
-		$harga_baru =str_replace(",","", $harga);
-        $sql = "INSERT INTO tbl_wh_detail_estimasi_penawaran SET
-            id_detail       ='',
-            id_estimasi_penawaran           ='" . $this->db->escape_str((string) $data['id_estimasi_penawaran']) . "',
-            no_part     ='" . $this->db->escape_str((string) $data['no_part']) . "',
-            nama_part   ='" . $this->db->escape_str((string) $data['nama_part']) . "',
-            satuan      ='" . $this->db->escape_str((string) $data['satuan']) . "',
-            harga       ='" . $this->db->escape_str((string) $harga_baru). "',
-            harga_net   ='" . $this->db->escape_str((string) $harga_baru). "',
-            stok_akhir  ='" . $this->db->escape_str((string) $data['stok']) . "'";
-        $this->db->query($sql);
-
+        $this->load->library('gudang');
+        $b = $this->gudang->barang($data['no_part'] ?? '');
+        if ( ! $b) return 0;
+        // jenis harga (Reguler / VOR / Courier) dari pilihan di header penawaran
+        $jenis = Gudang::jenis($data['jenis_harga'] ?? '');
+        $hj = $this->gudang->harga_jual($b, null, $jenis);
+        $row = array(
+            'id_estimasi_penawaran' => (string) $data['id_estimasi_penawaran'],
+            'no_part'    => $b->no_part,
+            'nama_part'  => $b->nama_part,
+            'satuan'     => $b->satuan,
+            'harga'      => $hj['harga'],
+            'harga_net'  => $hj['harga'],
+            'jumlah'     => 1,
+            'total_harga'=> $hj['harga'],
+            'stok_akhir' => (string) ($hj['stok'] + 0),
+            'remark'     => $hj['ket'],
+        );
+        foreach (array('price_list', 'dnp') as $k)
+            if ($this->db->field_exists($k, 'tbl_wh_detail_estimasi_penawaran')) $row[$k] = $hj[$k];
+        if ($this->db->field_exists('jenis_harga', 'tbl_wh_detail_estimasi_penawaran')) $row['jenis_harga'] = $hj['jenis'];
+        $this->db->insert('tbl_wh_detail_estimasi_penawaran', $row);
         return $this->db->affected_rows();
+    }
+    /** batas bawah harga net = DNP (bila tersimpan) */
+    public function dnp_baris($r)
+    {
+        if (isset($r->dnp) && (float) $r->dnp > 0) return (float) $r->dnp;
+        $this->load->library('gudang');
+        $b = $this->gudang->barang($r->no_part);
+        $sf = $this->gudang->suffix();
+        return ($b && $sf !== '') ? (float) $b->{'hrg_net_' . $sf} : 0;
+    }
+    /**
+     * Ganti jenis harga (Reguler / VOR / Courier) satu baris: DNP & price list dihitung ulang.
+     * Harga jual dihitung ulang (READY = DNP + margin, INDENT = Price List) kecuali harganya diubah manual.
+     */
+    public function ganti_jenis($id, $jenis)
+    {
+        $this->load->library(array('gudang', 'diskon'));
+        $r = $this->db->get_where('tbl_wh_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 'Baris tidak ditemukan.';
+        $b = $this->gudang->barang($r->no_part);
+        if ( ! $b) return 'Part ' . $r->no_part . ' tidak ada di master barang.';
+        $hj = $this->gudang->harga_jual($b, null, $jenis);
+        $set = array();
+        if ($this->db->field_exists('jenis_harga', 'tbl_wh_detail_estimasi_penawaran')) $set['jenis_harga'] = $hj['jenis'];
+        if ($this->db->field_exists('dnp', 'tbl_wh_detail_estimasi_penawaran')) { $set['dnp'] = $hj['dnp']; $set['price_list'] = $hj['price_list']; }
+        if ($set) $this->db->where('id_detail', (int) $id)->update('tbl_wh_detail_estimasi_penawaran', $set);
+        if (($r->diskon_sumber ?? '') !== 'MANUAL' && $hj['harga'] > 0) {
+            $r = $this->db->get_where('tbl_wh_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+            $p = (float) str_replace(',', '.', (string) $r->diskon);
+            $list = $p > 0 ? array(array('t' => 'P', 'v' => $p, 'src' => $r->diskon_sumber ?: 'MANUAL')) : array();
+            $this->diskon->simpan_baris('tbl_wh_detail_estimasi_penawaran', $r, $hj['harga'], $list, ($r->diskon_sumber ?? '') !== '' ? $r->diskon_sumber : null);
+        }
+        return $hj['jenis'] === Gudang::jenis($jenis) ? true : 'Diskon ' . Gudang::$JENIS[Gudang::jenis($jenis)] . ' part ' . $r->no_part . ' belum diisi di Material & Sparepart; memakai Reguler.';
+    }
+    /** ganti jenis harga semua baris penawaran + header */
+    public function ganti_jenis_semua($id_est, $jenis)
+    {
+        $pesan = array();
+        foreach ($this->db->select('id_detail')->get_where('tbl_wh_detail_estimasi_penawaran', array('id_estimasi_penawaran' => $id_est))->result() as $r) {
+            $x = $this->ganti_jenis($r->id_detail, $jenis);
+            if ($x !== true) $pesan[] = $x;
+        }
+        if ($this->db->field_exists('jenis_harga', 'tbl_wh_estimasi_penawaran'))
+            $this->db->where('id_estimasi_penawaran', $id_est)->update('tbl_wh_estimasi_penawaran', array('jenis_harga' => Gudang::jenis($jenis)));
+        return $pesan;
+    }
+    /** ubah Net Price (harga jual per unit) langsung; diskon pada baris ini dihapus, ditandai MANUAL */
+    public function update_harga($id, $harga)
+    {
+        $this->load->library('diskon');
+        $r = $this->db->get_where('tbl_wh_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 'Baris tidak ditemukan.';
+        $harga = round((float) $harga);
+        $dnp = $this->dnp_baris($r);
+        if ($dnp > 0 && $harga < $dnp) return 'Net Price ' . number_format($harga, 0, ',', '.') . ' di bawah DNP ' . number_format($dnp, 0, ',', '.') . '. Harga jual tidak boleh lebih murah dari DNP.';
+        $this->diskon->simpan_baris('tbl_wh_detail_estimasi_penawaran', $r, $harga, array(), 'MANUAL');
+        return true;
+    }
+    /** ubah margin (%) di atas DNP: Net Price = DNP x (1 + margin%) */
+    public function update_margin($id, $margin)
+    {
+        $r = $this->db->get_where('tbl_wh_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 'Baris tidak ditemukan.';
+        $dnp = $this->dnp_baris($r);
+        if ($dnp <= 0) return 'DNP part ini belum ada. Isi Net Price langsung.';
+        if ($margin < 0) return 'Margin tidak boleh minus (harga di bawah DNP).';
+        if ($margin > 500) return 'Margin terlalu besar (maks. 500%).';
+        return $this->update_harga($id, round($dnp * (1 + $margin / 100)));
     }
     function update_detailDiskon($id, $diskon, $hrg_part)
     {
         // "10" / "10%" = persen, "Rp 50.000" / > 100 = nominal per unit (lihat Diskon::parse)
         $this->load->library('diskon');
-        return $this->diskon->simpan_manual('tbl_wh_detail_estimasi_penawaran', $id, strip_tags((string) $diskon)) === false ? 0 : 1;
+        $r = $this->db->get_where('tbl_wh_detail_estimasi_penawaran', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 'Baris tidak ditemukan.';
+        $d = Diskon::parse(strip_tags((string) $diskon));
+        $net = Diskon::potong((float) $r->harga, $d ? array($d) : array());
+        $dnp = $this->dnp_baris($r);
+        if ($dnp > 0 && $net < $dnp) return 'Diskon terlalu besar: harga net ' . number_format($net, 0, ',', '.') . ' di bawah DNP ' . number_format($dnp, 0, ',', '.') . '.';
+        return $this->diskon->simpan_manual('tbl_wh_detail_estimasi_penawaran', $id, strip_tags((string) $diskon)) === false ? 'Gagal menyimpan diskon.' : true;
     }
     function update_detailPo($id, $jml_part, $hrg_part)
     {
@@ -238,7 +325,7 @@ class Mod_estimasi_penawaran extends CI_Model
     public function select_detail($id)
     {
         $ci = get_instance();
-                $query = "SELECT sum(total_harga) as total,b.ppn FROM tbl_wh_detail_estimasi_penawaran as a 
+                $query = "SELECT sum(total_harga) as total,b.ppn,b.bea_kirim FROM tbl_wh_detail_estimasi_penawaran as a 
                     LEFT JOIN tbl_wh_estimasi_penawaran as b ON b.id_estimasi_penawaran=a.id_estimasi_penawaran
                     WHERE a.id_estimasi_penawaran='".$this->db->escape_str((string) $id)."'";
         $d_data = $ci->db->query($query)->row_array();
@@ -247,8 +334,10 @@ class Mod_estimasi_penawaran extends CI_Model
         if(empty($ppn)){
             $ppn = 0;
         }
-        $total_ppn = $total * $ppn / 100;
-        $grand_total = $total;
+        $total_ppn = round((float) $total * (float) str_replace(',', '.', (string) $ppn) / 100);
+        $dp = $this->db->field_exists('potongan_dp', 'tbl_wh_estimasi_penawaran')
+            ? (float) $this->db->select('potongan_dp')->get_where('tbl_wh_estimasi_penawaran', array('id_estimasi_penawaran' => $id), 1)->row('potongan_dp') : 0;
+        $grand_total = (float) $total + $total_ppn - $dp + (float) str_replace(array('.', ','), '', (string) $d_data['bea_kirim']);
         $sql_update = "UPDATE tbl_wh_estimasi_penawaran SET
         t_ppn       ='".$this->db->escape_str((string) $total_ppn)."',
         sub_total   ='".$this->db->escape_str((string) $total)."',

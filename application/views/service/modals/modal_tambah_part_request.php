@@ -149,23 +149,41 @@
                     <div class="row">
                     <div class="col-md-2">
                         <div class="form-group">
-                            <label class="col-sm-4 col-form-label">NIK</label>
-                            <dWiv class="col-sm-4">
-                                <input type="text" name="nik" id="nik" value="" class="form-control" placeholder="Nomor Induk Karyawan" data-toggle="modal" data-target="#modal-mekanik" required>
-                            </dWiv>
+                            <label class="col-form-label">NIK mekanik / petugas</label>
+                            <input type="text" name="nik" id="nik" value="" class="form-control" placeholder="Nomor Induk Karyawan" onclick="prBuka('mekanik')" autocomplete="off" required>
                         </div>
                     </div>
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label class="col-sm-4 col-form-label">Nama</label>
-                            <div class="col-sm-8 input-group">
-                                <input type="text" name="nama" id="nama" value="" class="form-control"
-                                    placeholder="Nama Karyawan" required>
-
+                            <label class="col-form-label">Nama mekanik / petugas pengambil</label>
+                            <input type="text" name="nama" id="nama" value="" class="form-control" placeholder="Nama Karyawan" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-form-label">Foreman</label>
+                            <div class="input-group">
+                                <input type="text" name="foreman" id="foreman" value="" class="form-control" maxlength="50" placeholder="Nama foreman (ketik / pilih)">
+                                <div class="input-group-append"><button type="button" class="btn btn-outline-secondary" onclick="prBuka('foreman')" title="Pilih dari data karyawan"><i class="fas fa-search"></i></button></div>
                             </div>
                         </div>
                     </div>
 
+                </div>
+
+                <?php /* v29: pilih karyawan langsung di form (tanpa modal bertumpuk yang membuat layar berkedip) */
+                $pegawaiPr = $this->db->select('nip, nama_depan, nama_belakang')->order_by('nama_depan')->get('tbl_hrd_pegawai')->result(); ?>
+                <div id="pr-pilih" class="border rounded p-2 mb-3" style="display:none;background:#f8fafc">
+                    <div class="d-flex align-items-center mb-2" style="gap:.5rem">
+                        <b class="text-nowrap">Pilih <span id="pr-pilih-judul">mekanik / petugas</span></b>
+                        <input type="search" id="pr-cari" class="form-control form-control-sm" placeholder="Cari NIK / nama…" autocomplete="off">
+                        <button type="button" class="btn btn-sm btn-light border" onclick="$('#pr-pilih').slideUp(120)">Tutup</button>
+                    </div>
+                    <div id="pr-daftar" class="list-group" style="max-height:240px;overflow:auto">
+                        <?php foreach ($pegawaiPr as $pg) { $nm = trim($pg->nama_depan . ' ' . $pg->nama_belakang); ?>
+                            <button type="button" class="list-group-item list-group-item-action py-1 pr-org" data-nik="<?php echo html_escape($pg->nip); ?>" data-nama="<?php echo html_escape($nm); ?>"><b><?php echo html_escape($nm); ?></b> <small class="text-muted ml-1"><?php echo html_escape($pg->nip); ?></small></button>
+                        <?php } ?>
+                    </div>
                 </div>
                 <div id="data-detail-request"></div>
                         <input type="hidden" name="wo_no" id="wo_no" value="<?php echo $s->wo_no ?>"
@@ -211,64 +229,23 @@
         </div>
     </div>
 </div>
-<div class="modal fade" id="modal-mekanik">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content bg-gray-light">
-            <div class="modal-header">
-                <h4 class="modal-title">Data Mekanik</h4>
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <!-- <table class="table table-head-fixed text-nowrap" id="table-kons">-->
-                    <table class="table table-bordered table-hover dt-responsive nowrap" id="tabel-mekanik">
-                        <thead>
-                            <tr>
-                                <th>No</th>
-                                <th>NIP</th>
-                                <th>Nama</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php
-            $no = 1;
-            $dataMekanik = $this->db->select('nip, nama_depan, nama_belakang')
-                        ->get('tbl_hrd_pegawai')
-                        ->result();
-
-foreach ($dataMekanik as $s) {
-    $nip  = $s->nip;
-    $nama = $s->nama_depan . ' ' . $s->nama_belakang;
-            ?>
-                            <tr>
-                                <td><?php echo $no; ?></td>
-                                <td
-                                    onClick="selectM('<?php echo $s->nip; ?>','<?php echo $s->nama_depan. '&nbsp;' .$s->nama_belakang; ?>')">
-                                    <?php echo $s->nip; ?></td>
-                                <td
-                                    onClick="selectM('<?php echo $s->nip; ?>','<?php echo $s->nama_depan. '&nbsp;' .$s->nama_belakang; ?>')">
-                                    <?php echo $s->nama_depan. '&nbsp;' .$s->nama_belakang; ?></td>
-                            </tr>
-                            <?php
-              $no++;
-            }
-            ?>
-                        </tbody>
-                        <tfoot></tfoot>
-                    </table>
-                </div>
-            </div>
-            <!-- /.modal-content -->
-        </div>
-    </div>
-</div>
-<script language="javascript">
+<script>
+/* v29: pemilih karyawan inline untuk mekanik / petugas & foreman */
+window.prPilih = 'mekanik';
+function prBuka(untuk) {
+    window.prPilih = untuk;
+    $('#pr-pilih-judul').text(untuk === 'foreman' ? 'foreman' : 'mekanik / petugas');
+    $('#pr-pilih').slideDown(120); $('#pr-cari').val('').trigger('input').focus();
+}
 function selectM(nip, nama) {
-
-    $('[name = "nik"]').val(nip);
-    $('[name = "nama"]').val(nama);
-
-
-    $('#modal-mekanik').modal('hide');
-}           //$('#tabel-part-request').DataTable().fnDestroy();
+    nama = $.trim($('<div>').html(nama).text().replace(/[\s\u00a0]+/g, ' '));
+    if (window.prPilih === 'foreman') $('#foreman').val(nama);
+    else { $('#nik').val(nip); $('#nama').val(nama); }
+    $('#pr-pilih').slideUp(120);
+}
+$(document).off('input.pr').on('input.pr', '#pr-cari', function () {
+    var q = $(this).val().toLowerCase();
+    $('#pr-daftar .pr-org').each(function () { $(this).toggle($(this).text().toLowerCase().indexOf(q) > -1); });
+});
+$(document).off('click.pr').on('click.pr', '#pr-daftar .pr-org', function () { selectM($(this).data('nik'), $(this).data('nama')); });
 </script>

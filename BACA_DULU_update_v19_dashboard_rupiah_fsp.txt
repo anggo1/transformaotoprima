@@ -1,0 +1,37 @@
+TOP ERP - Update v19: dashboard qty, format rupiah, FSP free service/warranty, part request after sales
+=====================================================================================================
+Syarat: v17 & v18 sudah terpasang. Tidak ada perubahan database.
+
+FILE YANG DIUPLOAD KE SERVER (timpa)
+  application/helpers/myfunction_helper.php                          (fungsi baru rp_akt)
+  application/libraries/Dashwidget.php
+  application/libraries/Diskon.php
+  application/models/warehouse/Mod_lapgudang.php
+  application/models/service/Mod_lapservice.php
+  application/controllers/EstimasiPenawaranService.php
+  application/views/service/report_service/cetak_dokumen.php
+  application/views/service/modals/modal_cetak_estimasi_penawaran_service.php
+  application/views/warehouse/cetak_penawaran.php
+  application/views/warehouse/modals/modal_cetak_estimasi_penawaran.php
+  application/views/warehouse/modals/modal_cetak_estimasi_penawaran_internal.php
+  application/views/warehouse/modals/modal_cetak_po_masuk.php
+
+YANG BERUBAH
+1. Dashboard "Barang paling banyak dipakai": diurutkan & digrafikkan berdasarkan QTY KELUAR 90 hari
+   (sebelumnya nilai rupiah), 10 barang teratas.
+2. Format rupiah akuntansi: "Rp." rata kiri, angka rata kanan dalam satu kolom, di:
+   - Dashboard (nilai KPI & kolom nilai di tabel widget). Rupiah yang ada di dalam kalimat
+     ditulis "Rp. 1.234.567".
+   - Semua cetakan dokumen After Sales (Quotation, Part Order, Part Request, dll.)
+   - Cetak Estimasi Penawaran gudang (baru & lama/internal), cetak PO Masuk,
+     cetak estimasi penawaran service (lama).
+   Grafik (sumbu & tooltip) tetap memakai format singkat.
+3. FSP After Sales: WO Free Service atau Warranty -> harga part otomatis = DNP gudang (lokasi user).
+   Price list tetap tampil, diskonnya = selisih price list ke DNP (sumber diskon "DNP").
+   Berlaku saat part ditambahkan ke estimasi service dan saat tombol "Terapkan diskon" ditekan.
+   Part yang diskonnya diubah manual tidak ditimpa. Jasa (labour) tidak terpengaruh.
+4. Cetak Part Request After Sales:
+   - Harga mengikuti inputan estimasi (harga net setelah diskon / harga yang diketik),
+     bukan price list lagi.
+   - Baris baru "Use on (Service Appointment)": WO · no polisi · tipe · VIN, dan
+     "Penawaran gudang terkait (Use On)": nomor penawaran gudang yang diikat ke WO ini.

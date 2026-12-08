@@ -49,13 +49,38 @@
 									</div>
 								</div>
 								<div class="form-group row">
-									<label class="col-sm-2 col-form-label">No SJ</label>
+									<label class="col-sm-2 col-form-label">No Surat Jalan</label>
 									<div class="col-sm-4">
-										<input type="text" name="no_sj" id="no_sj" class="form-control" placeholder="Surat Jalan Barang">
+										<div class="input-group">
+											<input type="text" name="no_sj" id="no_sj" class="form-control" maxlength="50" value="<?php echo html_escape($saranSj); ?>" placeholder="DO/SP/TOP/26/0001" required>
+											<div class="input-group-append">
+												<button type="button" class="btn btn-outline-secondary" id="btn-saran-sj" title="Isi nomor berikutnya"><i class="fas fa-sync-alt"></i></button>
+											</div>
+										</div>
+										<small class="text-muted" id="info-sj"></small>
 									</div>
-									<label class="col-sm-2 col-form-label">No INV</label>
+									<label class="col-sm-2 col-form-label">Purchase Order No.</label>
 									<div class="col-sm-4">
-										<input type="text" name="no_inv" id="no_inv" class="form-control" placeholder="No Invoice">
+										<input type="text" name="no_po_cus" id="no_po_cus" class="form-control" maxlength="100" placeholder="Terisi otomatis dari WO, boleh diubah">
+									</div>
+								</div>
+								<div class="form-group row">
+									<label class="col-sm-2 col-form-label">Customer</label>
+									<div class="col-sm-4">
+										<input type="text" id="nama_cus_wo" class="form-control" placeholder="Customer WO" readonly>
+									</div>
+									<label class="col-sm-2 col-form-label">Delivery Via</label>
+									<div class="col-sm-4">
+										<input type="text" name="kirim_via" id="kirim_via" class="form-control" maxlength="50" placeholder="Ekspedisi / diambil sendiri">
+									</div>
+								</div>
+								<div class="form-group row">
+									<label class="col-sm-2 col-form-label">Contact Person</label>
+									<div class="col-sm-2">
+										<input type="text" name="kontak" id="kontak" class="form-control" maxlength="50" placeholder="Nama">
+									</div>
+									<div class="col-sm-2">
+										<input type="text" name="telp" id="telp" class="form-control" maxlength="30" placeholder="Telp">
 									</div>
 								</div>
 								<div class="form-group row">
@@ -84,7 +109,7 @@
 									<button class="btn btn-primary" id="simpan" name="simpan" type="submit"><span
 											class="fa fa-save"></span> Simpan</button>
 									<button type="button" class="btn btn-success cetak-keluar" hidden="hidden" id="cetak"
-										data-id="" title="Add Data"><i class="fas fa-print"></i> &nbsp;Cetak </button>
+										data-id="" title="Cetak Surat Jalan"><i class="fas fa-print"></i> &nbsp;Surat Jalan </button>
 								</div>
 							</form>
 						</div>
@@ -157,7 +182,23 @@
 				$('#modal_po').modal('hide');
 			}
 		});
+		$.getJSON('<?php echo base_url('PartKeluarWo/infoWo'); ?>', { wo_no: wo_no }, function (o) {
+			$('#nama_cus_wo').val(o.nama_cus);
+			$('#no_po_cus').val(o.po_no);
+			if (o.telp) $('#telp').val(o.telp);
+		});
 	}
+
+	$('#btn-saran-sj').on('click', function () {
+		$.getJSON('<?php echo site_url('GudangBantu/saranSj'); ?>', { tgl: $('#tgl_keluar').val() }, function (o) { $('#no_sj').val(o.no_sj).trigger('change'); });
+	});
+	$('#no_sj').on('change', function () {
+		var v = $.trim(this.value);
+		if (!v) { $('#info-sj').text(''); return; }
+		$.post('<?php echo site_url('GudangBantu/cekSj'); ?>', { no_sj: v }, function (o) {
+			$('#info-sj').toggleClass('text-danger', !o.status).toggleClass('text-success', o.status).text(o.status ? 'Nomor tersedia' : o.pesan);
+		}, 'json');
+	}).trigger('change');
 
 	function showPo1() {
 		$.ajax({
@@ -213,57 +254,31 @@
 			}
 		});
 	}
-	$('#formpartkeluar').submit(function(e) {
-		var data = $(this).serialize();
-		//var data = $('td').find('input[name="qty_masuk[]"]').val();
-
-		$.ajax({
-				method: 'POST',
-				url: '<?php echo base_url('PartKeluarWo/prosesPartkeluar'); ?>',
-				data: data
-			})
-			.done(function(data) {
-				var out = jQuery.parseJSON(data);
-
-				if (out.status == 'form') {
-					//toastr.error(out.msg);
-					$('.msg').html(out.msg);
-					refresh();
-					Swal.fire({
-						position: 'center',
-						icon: 'error',
-						title: out.msg,
-						showConfirmButton: false,
-						timer: 1500
-					})
-				} else {
-					$('.msg').html(out.msg);
-					//$('.dataPo').html(out.dataPo);
-					//next(out.dataPo);
-					document.getElementById("cetak").hidden = false;
-					var d = document.getElementById("cetak");
-					d.setAttribute('data-id', out.dataPo);
-					document.getElementById("tambah").hidden = false;
-					document.getElementById("simpan").hidden = true;
-					document.getElementById("formpartkeluar"); //reset()	
-					$('#tgl_keluar').attr('readonly', 'readonly');
-					$('#wo_no').attr('readonly', 'readonly');
-					$('#no_sj').attr('readonly', 'readonly');
-					$('#no_inv').attr('readonly', 'readonly');
-					$('#nik').attr('readonly', 'readonly');
-					$('#petugas').attr('readonly', 'readonly');
-					$('#kode_pr').attr('readonly', 'readonly');
-					Swal.fire({
-						position: 'center',
-						icon: 'success',
-						title: out.msg,
-						showConfirmButton: false,
-						timer: 1500
-					})
-				}
-			})
-
+	var sedangSimpan = false;
+	$('#formpartkeluar').on('keypress', 'input', function (e) { if (e.keyCode === 13) e.preventDefault(); });
+	$('#formpartkeluar').submit(function (e) {
 		e.preventDefault();
+		if (sedangSimpan) return;
+		sedangSimpan = true;
+		$('#simpan').prop('disabled', true);
+		$.ajax({ method: 'POST', url: '<?php echo base_url('PartKeluarWo/prosesPartkeluar'); ?>', data: $(this).serialize(), dataType: 'json' })
+			.done(function (out) {
+				if (out.status == 'form') {
+					Swal.fire({ icon: 'error', title: 'Belum bisa disimpan', html: out.msg });
+					return;
+				}
+				$('#cetak').attr('data-id', out.dataPo).prop('hidden', false);
+				$('#tambah').prop('hidden', false);
+				$('#simpan').prop('hidden', true);
+				$('#formpartkeluar input').attr('readonly', 'readonly');
+				$('#wo_no').removeAttr('onclick data-toggle');
+				$('#btn-saran-sj').prop('disabled', true);
+				Swal.fire({ position: 'center', icon: 'success', title: 'Tersimpan. No SJ ' + out.no_sj, showConfirmButton: false, timer: 1500 });
+			})
+			.fail(function (x) {
+				Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: 'Server error (' + x.status + '). Data belum tersimpan, silakan coba lagi.' });
+			})
+			.always(function () { sedangSimpan = false; $('#simpan').prop('disabled', false); });
 	});
 
 

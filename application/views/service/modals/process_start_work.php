@@ -1,73 +1,22 @@
-<?php
-			if (!empty($dataCus)) {
-			foreach ($dataCus as $c)
-                foreach ($dataSa as $s)  {{}}} ?>
-<div class="card-body">
-    <div class="row">
-        <div class="col-lg-12">
-            <div class="card-header card-dark card-outline">
-                <h3 class="card-title"><i class="ion-outlet ion-lg text-blue"></i> &nbsp;
-                    Status Proses Work Order</h3>
-            </div>
-            <table width="100%" cellpadding="1" cellspacing="0" class="data1" style="border-bottom:1px solid #8d8989;">
-                <thead>
-                <tbody>
-                    <tr>
-                        <th width="15%">Customer name</th>
-                        <th width="1%">: </th>
-                        <th width="20%"><?php echo $c->nama_cus; ?></th>
-                        <th width="20%">&nbsp;</th>
-                        <th colspan="3">PT Transforma Oto Prima</th>
-                    </tr>
-                    <tr>
-                        <th>Address</th>
-                        <th>&nbsp;</th>
-                        <th><?php echo $c->alamat; ?></th>
-                        <th>&nbsp;</th>
-                        <th colspan="3">Authorized Dealer of Mercedes-Benz Truck &amp; Bus in Indonesia</th>
-                    </tr>
-                    <tr>
-                        <th>City</th>
-                        <th>&nbsp;</th>
-                        <th><?php echo $c->kota; ?></th>
-                        <th>&nbsp;</th>
-                        <th colspan="3">&nbsp;</th>
-                    </tr>
-                    <tr>
-                        <th>Telp</th>
-                        <th>&nbsp;</th>
-                        <th><?php echo $c->no_tlp; ?></th>
-                        <th>&nbsp;</th>
-                        <th width="20%">Order No</th>
-                        <th width="11">:</th>
-                        <th width="25%"><?php echo $s->wo_no; ?></th>
-                    </tr>
-                    <tr>
-                        <th>Tax Code</th>
-                        <th>:</th>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                        <th>Date</th>
-                        <th>:</th>
-                        <th><?php echo tglIndoSedang($s->date_open_wo); ?></th>
-                    </tr>
-                    <tr>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                        <th>&nbsp;</th>
-                    </tr>
-                    </thead>
-                </tbody>
-            </table>
-                <input type="hidden" name="wo_no" id="wo_no" value="<?php echo $s->wo_no; ?>" class="form-control"
-                    placeholder="Operation">
-        <div id="data-proses-start"></div>
+<?php defined('BASEPATH') OR exit('No direct script access allowed');
+/* v26: tab "Status Kerja" — Start / Pause / Complete per operasi */
+$c = ! empty($dataCus) ? $dataCus[0] : null;
+$s = ! empty($dataSa) ? $dataSa[0] : null;
+$e = function ($v) { return html_escape(trim((string) $v)); };
+if ( ! $s) { echo '<div class="alert alert-warning mb-0">Data work order tidak ditemukan.</div>'; return; }
+?>
+<div id="ws" data-wo="<?php echo $e($s->wo_no); ?>" data-id="<?php echo $e($s->wo_no . '|' . $s->customer); ?>">
+    <div class="wo-head">
+        <div>
+            <div class="wo-head-no"><i class="fas fa-stopwatch mr-1"></i>Status kerja · WO <?php echo $e($s->wo_no); ?></div>
+            <div class="wo-head-sub"><?php echo $e($c ? $c->nama_cus : $s->customer_name); ?> · <?php echo $e($s->no_pol); ?> <?php echo $e($s->type); ?> · masuk <?php echo tglIndoSedang($s->date_open_wo); ?> · SA <?php echo $e($s->sa_name); ?></div>
+        </div>
+        <div class="d-flex flex-wrap" style="gap:.35rem">
+            <button type="button" class="btn btn-sm btn-light border" id="ws-muat" title="Muat ulang status"><i class="fas fa-sync-alt mr-1"></i>Muat ulang</button>
+            <button type="button" class="btn btn-sm btn-outline-primary process-work-order" data-id="<?php echo $e($s->wo_no . '|' . $s->customer); ?>"><i class="fas fa-tools mr-1"></i>Operasi &amp; mekanik</button>
+            <button type="button" class="btn btn-sm btn-light border wo-kembali"><i class="fas fa-arrow-left mr-1"></i>Kembali ke daftar</button>
         </div>
     </div>
+    <input type="hidden" id="ws_wo_no" value="<?php echo $e($s->wo_no); ?>">
+    <div id="data-proses-start"><div class="text-muted small p-2">Memuat…</div></div>
 </div>
-<script type="text/javascript">
-</script>

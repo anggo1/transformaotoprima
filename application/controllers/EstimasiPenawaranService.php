@@ -20,6 +20,9 @@ class EstimasiPenawaranService extends MY_Controller
 		//$data['dataCustomer'] = $this->Mod_estimasi_penawaran_service->select_customer();
 		//$this->template->load('layoutbackend', 'service/estimasi_work_order', $data);
 		echo show_my_modal('service/modals/modal_keterangan_estimasi', 'tambah-keterangan', $data);
+		// v28: penawaran walk-in (konsumen datang langsung tanpa Service Appointment)
+		$data['dataCustomer'] = $this->db->select('kode_cus, nama_cus, kota')->order_by('nama_cus')->get('tbl_customer')->result();
+		$data['bolehTambah'] = $this->boleh('add');
 		$this->template->load('layoutbackend', 'service/estimasi_penawaran_service', $data);
 	}
 	public function processEstimasi()
@@ -206,8 +209,9 @@ class EstimasiPenawaranService extends MY_Controller
 	private function diskon_otomatis($wo_no)
 	{
 		$this->load->library('diskon');
-		$w = $this->db->select('disc_cus, disc_grp')->get_where('tbl_after_sales', array('wo_no' => $wo_no))->row();
-		if ($w && ($w->disc_cus === 'Y' || $w->disc_grp === 'Y')) $this->diskon->terapkan_service($wo_no, null, null, false);
+		$w = $this->db->select('disc_cus, disc_grp, free_service, status_service')->get_where('tbl_after_sales', array('wo_no' => $wo_no))->row();
+		// v19: WO free service / warranty -> harga part otomatis mengikuti DNP gudang
+		if ($w && ($w->disc_cus === 'Y' || $w->disc_grp === 'Y' || Diskon::wo_fsp($w))) $this->diskon->terapkan_service($wo_no, null, null, false);
 	}
 
 	/** info diskon untuk panel di form estimasi (JSON) */
@@ -363,6 +367,11 @@ class EstimasiPenawaranService extends MY_Controller
 
 			$tgl2 = explode('-', $date2);
 			$tgl_po_fix = $tgl2[2] . "-" . $tgl2[1] . "-" . $tgl2[0] . "";
+			// v28: nomor SV/TOP/<lokasi>/<bln>/<thn>/<urut bulanan>; penawaran yang sudah ada diperbarui (tidak dobel)
+			$this->load->library('gudang');
+			$ada = $this->db->get_where('tbl_af_estimasi_penawaran', array('wo_no' => $data['wo_no']), 1)->row();
+			if ($ada) { $kode_po = $ada->id_estimasi_penawaran; $kode_ref = $ada->kode_estimasi_penawaran; }
+			else $kode_ref = $this->gudang->nomor_penawaran('SV', $tgl_po_fix);
 
 			$data = array(
 				'id_estimasi_penawaran'  	=> $kode_po,
@@ -388,7 +397,9 @@ class EstimasiPenawaranService extends MY_Controller
 			);
 
 			$updateWo = $this->Mod_estimasi_penawaran_service->updateWo($data['wo_no']);
-			$data['dataPo'] = $this->db->insert('tbl_af_estimasi_penawaran', $data);
+			if ($ada) { unset($data['id_estimasi_penawaran'], $data['kode_estimasi_penawaran']); $this->db->where('wo_no', $ada->wo_no)->update('tbl_af_estimasi_penawaran', $data); }
+			else $this->db->insert('tbl_af_estimasi_penawaran', $data);
+			$this->db->where('wo_no', $this->input->post('wo_no'))->update('tbl_af_detail_estimasi_penawaran', array('kode_estimasi_penawaran' => $kode_ref));
 			$data 	= $this->input->post();
 
 			if ($result > 0) {
@@ -466,12 +477,65 @@ class EstimasiPenawaranService extends MY_Controller
 		}
 		echo json_encode($out);
 	}
+	/** v28: cetak penawaran service memakai format yang sama dengan penawaran gudang */
 	public function cetak()
-    {
-        // template cetak sama dengan After Sales Report > Services Report, ditampilkan di dalam modal
-        $kat = explode('|', trim((string) $this->input->post('id')));
-        echo show_my_print('service/modals/modal_cetak_dokumen', 'cetak-po', array('jenis' => 'estimasi', 'wo' => $kat[0], 'judul' => 'Estimasi Penawaran'), ' modal-xl');
-    }
+	{
+		$kat = explode('|', trim((string) $this->input->post('id')));
+		$wo = $kat[0];
+		$src = site_url('EstimasiPenawaranService/dokumen/' . rawurlencode($wo));
+		$fid = 'frame-penawaran-sv-' . preg_replace('/[^a-z0-9]/i', '', $wo);
+		echo '<div class="modal fade" id="cetak-po" role="dialog"><div class="modal-dialog modal-xl" role="document"><div class="modal-content" style="border:none">'
+			. '<div class="modal-header py-2 bg-light"><h5 class="modal-title"><i class="fas fa-print mr-2 text-info"></i>Cetak Estimasi Penawaran Service <small class="text-muted">· WO ' . html_escape($wo) . '</small></h5>'
+			. '<div class="ml-auto d-flex align-items-center" style="gap:.35rem">'
+			. '<button type="button" class="btn btn-sm btn-info" onclick="var f=document.getElementById(\'' . $fid . '\');f.contentWindow.focus();f.contentWindow.print();"><i class="fas fa-print mr-1"></i> Cetak</button>'
+			. '<a class="btn btn-sm btn-outline-secondary no-modal" target="_blank" href="' . $src . '"><i class="fas fa-external-link-alt mr-1"></i> Tab baru</a>'
+			. '<button type="button" class="btn btn-sm btn-outline-dark" data-dismiss="modal"><i class="fas fa-times"></i></button></div></div>'
+			. '<div class="modal-body p-0" style="background:#e9edf2"><iframe id="' . $fid . '" src="' . $src . '?modal=1" style="width:100%;height:78vh;border:0;display:block"></iframe></div>'
+			. '<div class="modal-footer py-1 small text-muted justify-content-start">Atur printer: kertas A4, skala 100%, margin bawaan.</div></div></div></div>';
+	}
+
+	/** halaman cetak A4 penawaran service (template = penawaran gudang, ditambah baris jasa) */
+	public function dokumen($wo = '')
+	{
+		$wo = rawurldecode((string) $wo);
+		$this->load->model('service/Mod_lapservice');
+		$use = $this->db->get_where('tbl_after_sales', array('wo_no' => $wo), 1)->row();
+		if ( ! $use) show_error('Work order tidak ditemukan.', 404, 'Tidak ditemukan');
+		$k = $this->db->get_where('tbl_af_estimasi_penawaran', array('wo_no' => $wo), 1)->row();
+		if ( ! $k) $k = (object) array('id_estimasi_penawaran' => '', 'kode_estimasi_penawaran' => '(belum disimpan)', 'tgl_estimasi_penawaran' => date('Y-m-d'), 'id_customer' => $use->customer,
+			'no_reg' => '', 'no_vin' => '', 'sales_design' => '', 'date_received' => '', 'millage' => '', 'engine_no' => '', 'acc_no' => '', 'received_by' => '', 'routing_no' => '', 'last_km' => '',
+			'date_of_regis' => '', 'ppn' => '11', 'bea_kirim' => '0', 'user' => (string) $this->session->userdata('full_name'), 'deadline' => '');
+		$k->use_on = $wo;
+		$det = $this->db->select('d.*, k.kategori AS nama_kategori', false)->from('tbl_af_detail_estimasi_penawaran d')
+			->join('tbl_wh_barang b', 'b.no_part = d.no_part', 'left')->join('tbl_wh_kategori k', 'k.id_kategori = b.kategori', 'left')
+			->where('d.wo_no', $wo)->group_by('d.id_detail')->order_by("d.validasi_jenis = 'S'", 'DESC', false)->order_by('d.id_detail', 'ASC')->get()->result();
+		$pr = $this->db->table_exists('tbl_after_sales_part_request') ? $this->db->order_by('id_request', 'ASC')->get_where('tbl_after_sales_part_request', array('wo_no' => $wo))->result() : array();
+		$this->load->view('warehouse/cetak_penawaran', array('mode' => 'SV', 'k' => $k, 'det' => $det, 'note' => $this->Mod_estimasi_penawaran_service->select_keterangan($wo),
+			'cus' => $this->db->get_where('tbl_customer', array('kode_cus' => $use->customer), 1)->row(), 'use' => $use, 'pr' => $pr, 'apl' => $this->Mod_lapservice->kop(),
+			'modal' => (bool) $this->input->get('modal')));
+	}
+
+	/** v28: konsumen datang langsung -> buat appointment otomatis (WALK-IN) lalu langsung ke penawaran */
+	public function walkin()
+	{
+		if ( ! $this->boleh('add')) $this->json(array('status' => false, 'pesan' => 'Tidak punya hak tambah.'), 403);
+		$p = $this->input->post();
+		$kode = trim((string) ($p['kode_cus'] ?? ''));
+		$cus = $kode !== '' ? $this->db->get_where('tbl_customer', array('kode_cus' => $kode), 1)->row() : null;
+		if ( ! $cus) $this->json(array('status' => false, 'pesan' => 'Pilih customer terlebih dahulu (customer baru: tambahkan di menu Customer).'));
+		if (trim((string) ($p['licence_plate'] ?? '')) === '' && trim((string) ($p['vin'] ?? '')) === '') $this->json(array('status' => false, 'pesan' => 'Isi nomor polisi atau VIN kendaraan.'));
+		$this->load->model('service/Mod_service_appointment');
+		$user = (string) $this->session->userdata('full_name');
+		$ok = $this->Mod_service_appointment->insertAppointment(array(
+			'customer' => $cus->kode_cus . '|' . $cus->nama_cus, 'sa_name' => $user, 'pembuat' => $user, 'date_open_wo' => date('d-m-Y'), 'clockin' => date('H:i'),
+			'licence_plate' => $p['licence_plate'] ?? '', 'vin' => $p['vin'] ?? '', 'vehicle_type' => $p['vehicle_type'] ?? '', 'mileage' => $p['mileage'] ?? '',
+			'customer_complain' => $p['customer_complain'] ?? '', 'status_service' => $p['status_service'] ?? 'C', 'free_service' => ($p['free_service'] ?? 'N') === 'Y' ? 'Y' : 'N',
+			'remark' => 'WALK-IN'));
+		if ( ! $ok) $this->json(array('status' => false, 'pesan' => 'Gagal membuat data kendaraan masuk.'));
+		$r = $this->db->select('wo_no, customer')->order_by('id', 'DESC')->get_where('tbl_after_sales', array('pembuat' => $user, 'remarks' => 'WALK-IN'), 1)->row();
+		$this->json(array('status' => true, 'pesan' => 'Walk-in tercatat dengan WO ' . $r->wo_no . '. Silakan isi penawaran.', 'wo_no' => $r->wo_no, 'id' => $r->wo_no . '|' . $r->customer));
+	}
+
 	public function cetak_int()
 	{
 		$id 				= $_POST['id'];

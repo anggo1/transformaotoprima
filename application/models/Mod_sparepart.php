@@ -166,116 +166,71 @@ class Mod_sparepart extends CI_Model
 
         return $data->result();
     }
+    /** akhiran kolom lokasi user: jkt / cbt / sby */
+    private function sf()
+    {
+        $l = strtolower((string) $this->session->userdata('lokasi'));
+        return array('jakarta' => 'jkt', 'cibitung' => 'cbt', 'surabaya' => 'sby')[$l] ?? '';
+    }
+    private static function angka($v)
+    {
+        $v = trim((string) $v);
+        if ($v === '') return 0.0;
+        if (preg_match('/^\d{1,3}(\.\d{3})+$/', $v)) $v = str_replace('.', '', $v);
+        $v = str_replace(',', '', $v);
+        return is_numeric($v) ? (float) $v : 0.0;
+    }
+    private static function persen($v)
+    {
+        $v = str_replace(array('%', ' '), '', trim((string) $v));
+        $v = str_replace(',', '.', $v);
+        return is_numeric($v) ? max(0, min(100, (float) $v)) : 0.0;
+    }
+    /** kolom harga & diskon untuk lokasi user (v20: diskon Reguler / VOR / Courier) */
+    private function kolom_lokasi($data)
+    {
+        $sf = $this->sf(); if ($sf === '') return array();
+        $pl = round(self::angka($data['harga_pricelist'] ?? 0));
+        $net = round(self::angka($data['harga_net'] ?? 0));
+        $reg = self::persen($data['disc_reg'] ?? '');
+        // DNP reguler kosong tapi price list & diskon reguler diisi -> dihitung otomatis
+        if ($net <= 0 && $pl > 0 && $reg > 0) $net = round($pl * (1 - $reg / 100));
+        $o = array('lok_' . $sf => (string) ($data['lokasi'] ?? ''), 'hrg_net_' . $sf => $net, 'price_list_' . $sf => $pl,
+            'discount_' . $sf => $reg > 0 ? rtrim(rtrim(number_format($reg, 2, '.', ''), '0'), '.') : '');
+        if ($this->db->field_exists('disc_vor_' . $sf, 'tbl_wh_barang')) {
+            $o['disc_vor_' . $sf] = self::persen($data['disc_vor'] ?? '');
+            $o['disc_cour_' . $sf] = self::persen($data['disc_cour'] ?? '');
+        }
+        return $o;
+    }
     function insertSparepart($data)
     {
-        
-        $idlokasi = $this->session->userdata['lokasi'];
-
-		$pricelist=$data['harga_pricelist'];
-		$hrg_pricelist =str_replace(",","", $pricelist);
-		$net=$data['harga_net'];
-		$hrg_net =str_replace(",","", $net);
-        
-        if($idlokasi=='Cibitung'){
-        $sql = "INSERT INTO tbl_wh_barang SET
-        id_part   ='',
-        no_part     ='".$this->db->escape_str((string) $data['no_part'])."',
-        nama_part   ='".$this->db->escape_str((string) $data['nama_part'])."',
-        satuan      ='".$this->db->escape_str((string) $data['satuan'])."',
-        kelompok    ='".$this->db->escape_str((string) $data['kelompok'])."',
-        type        ='".$this->db->escape_str((string) $data['type'])."',
-        kategori    ='".$this->db->escape_str((string) $data['kategori'])."',
-        kode_sup    ='".$this->db->escape_str((string) $data['supplier'])."',
-        lok_sby     ='".$this->db->escape_str((string) $data['lokasi'])."',
-        hrg_net_sby ='".$this->db->escape_str((string) $hrg_net)."',
-        price_list_sby ='".$this->db->escape_str((string) $hrg_pricelist)."',
-        std_pakai   ='".$this->db->escape_str((string) $data['std_pakai'])."'"; 
-        }if($idlokasi=='Jakarta'){
-        $sql = "INSERT INTO tbl_wh_barang SET
-        id_part   ='',
-        no_part     ='".$this->db->escape_str((string) $data['no_part'])."',
-        nama_part   ='".$this->db->escape_str((string) $data['nama_part'])."',
-        satuan      ='".$this->db->escape_str((string) $data['satuan'])."',
-        kelompok    ='".$this->db->escape_str((string) $data['kelompok'])."',
-        type        ='".$this->db->escape_str((string) $data['type'])."',
-        kategori    ='".$this->db->escape_str((string) $data['kategori'])."',
-        kode_sup    ='".$this->db->escape_str((string) $data['supplier'])."',
-        lok_jkt     ='".$this->db->escape_str((string) $data['lokasi'])."',
-        hrg_net_jkt ='".$this->db->escape_str((string) $hrg_net)."',
-        price_list_jkt ='".$this->db->escape_str((string) $hrg_pricelist)."',
-        std_pakai   ='".$this->db->escape_str((string) $data['std_pakai'])."'"; 
-        }if($idlokasi=='Surabaya'){
-        $sql = "INSERT INTO tbl_wh_barang SET
-        id_part   ='',
-        no_part     ='".$this->db->escape_str((string) $data['no_part'])."',
-        nama_part   ='".$this->db->escape_str((string) $data['nama_part'])."',
-        satuan      ='".$this->db->escape_str((string) $data['satuan'])."',
-        kelompok    ='".$this->db->escape_str((string) $data['kelompok'])."',
-        type        ='".$this->db->escape_str((string) $data['type'])."',
-        kategori    ='".$this->db->escape_str((string) $data['kategori'])."',
-        kode_sup    ='".$this->db->escape_str((string) $data['supplier'])."',
-        lok_sby     ='".$this->db->escape_str((string) $data['lokasi'])."',
-        hrg_net_sby ='".$this->db->escape_str((string) $hrg_net)."',
-        price_list_sby ='".$this->db->escape_str((string) $hrg_pricelist)."',
-        std_pakai   ='".$this->db->escape_str((string) $data['std_pakai'])."'"; 
-        }
-		$this->db->query($sql);
-
-		return $this->db->affected_rows();
+        $row = array(
+            'no_part'   => (string) $data['no_part'],
+            'nama_part' => (string) $data['nama_part'],
+            'satuan'    => (string) ($data['satuan'] ?? ''),
+            'kelompok'  => (string) ($data['kelompok'] ?? ''),
+            'type'      => (string) ($data['type'] ?? ''),
+            'kategori'  => (string) ($data['kategori'] ?? ''),
+            'kode_sup'  => (string) ($data['supplier'] ?? ''),
+            'std_pakai' => (string) ($data['std_pakai'] ?? ''),
+        ) + $this->kolom_lokasi($data);
+        $this->db->insert('tbl_wh_barang', $row);
+        return $this->db->affected_rows();
     }
     function updateSparepart($data)
     {
-        
-        $idlokasi = $this->session->userdata['lokasi'];
-
-		$pricelist=$data['harga_pricelist'];
-		$hrg_pricelist =str_replace(",","", $pricelist);
-		$net=$data['harga_net'];
-		$hrg_net =str_replace(",","", $net);
-
-        if($idlokasi=='Cibitung'){
-        $sql = "UPDATE tbl_wh_barang SET
-        nama_part   ='".$this->db->escape_str((string) $data['nama_part'])."',
-        satuan      ='".$this->db->escape_str((string) $data['satuan'])."',
-        kelompok    ='".$this->db->escape_str((string) $data['kelompok'])."',
-        type        ='".$this->db->escape_str((string) $data['type'])."',
-        kategori    ='".$this->db->escape_str((string) $data['kategori'])."',
-        kode_sup    ='".$this->db->escape_str((string) $data['supplier'])."',
-        lok_cbt     ='".$this->db->escape_str((string) $data['lokasi'])."',
-        hrg_net_cbt ='".$this->db->escape_str((string) $hrg_net)."',
-        price_list_cbt ='".$this->db->escape_str((string) $hrg_pricelist)."',
-        std_pakai   ='".$this->db->escape_str((string) $data['std_pakai'])."'
-        WHERE id_part='".$this->db->escape_str((string) $data['id_part'])."'";
-        }if($idlokasi=='Jakarta'){
-        $sql = "UPDATE tbl_wh_barang SET
-        nama_part   ='".$this->db->escape_str((string) $data['nama_part'])."',
-        satuan      ='".$this->db->escape_str((string) $data['satuan'])."',
-        kelompok    ='".$this->db->escape_str((string) $data['kelompok'])."',
-        type        ='".$this->db->escape_str((string) $data['type'])."',
-        kategori    ='".$this->db->escape_str((string) $data['kategori'])."',
-        kode_sup    ='".$this->db->escape_str((string) $data['supplier'])."',
-        lok_jkt     ='".$this->db->escape_str((string) $data['lokasi'])."',
-        hrg_net_jkt ='".$this->db->escape_str((string) $hrg_net)."',
-        price_list_jkt ='".$this->db->escape_str((string) $hrg_pricelist)."',
-        std_pakai   ='".$this->db->escape_str((string) $data['std_pakai'])."'
-        WHERE id_part='".$this->db->escape_str((string) $data['id_part'])."'";
-        }if($idlokasi=='Surabaya'){
-        $sql = "UPDATE tbl_wh_barang SET
-        nama_part   ='".$this->db->escape_str((string) $data['nama_part'])."',
-        satuan      ='".$this->db->escape_str((string) $data['satuan'])."',
-        kelompok    ='".$this->db->escape_str((string) $data['kelompok'])."',
-        type        ='".$this->db->escape_str((string) $data['type'])."',
-        kategori    ='".$this->db->escape_str((string) $data['kategori'])."',
-        kode_sup    ='".$this->db->escape_str((string) $data['supplier'])."',
-        lok_sby     ='".$this->db->escape_str((string) $data['lokasi'])."',
-        hrg_net_sby ='".$this->db->escape_str((string) $hrg_net)."',
-        price_list_sby ='".$this->db->escape_str((string) $hrg_pricelist)."',
-        std_pakai   ='".$this->db->escape_str((string) $data['std_pakai'])."'
-        WHERE id_part='".$this->db->escape_str((string) $data['id_part'])."'";
-        }
-		$this->db->query($sql);
-
-		return $this->db->affected_rows();
+        $row = array(
+            'nama_part' => (string) $data['nama_part'],
+            'satuan'    => (string) ($data['satuan'] ?? ''),
+            'kelompok'  => (string) ($data['kelompok'] ?? ''),
+            'type'      => (string) ($data['type'] ?? ''),
+            'kategori'  => (string) ($data['kategori'] ?? ''),
+            'kode_sup'  => (string) ($data['supplier'] ?? ''),
+            'std_pakai' => (string) ($data['std_pakai'] ?? ''),
+        ) + $this->kolom_lokasi($data);
+        $this->db->where('id_part', (int) $data['id_part'])->update('tbl_wh_barang', $row);
+        return max(1, $this->db->affected_rows());
     }
     function updateStok($data)
     {

@@ -101,6 +101,12 @@ table.dataTable td {
                     <div class="tab-pane fade show active" id="tab-wo" role="tabpanel" aria-labelledby="tab-work-order">
                         <!-- /.card-header -->
                         <div class="card-body">
+                            <?php if ( ! empty($bolehTambah)) { ?>
+                            <div class="d-flex flex-wrap align-items-center mb-2" style="gap:.5rem">
+                                <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#modal-walkin"><i class="fas fa-walking mr-1"></i>Penawaran Walk-in</button>
+                                <span class="small text-muted">Konsumen datang langsung tanpa Service Appointment: isi customer &amp; kendaraan, sistem membuat nomor WO otomatis lalu langsung membuka form penawaran.</span>
+                            </div>
+                            <?php } ?>
                             <table id="tabel-appointment" class="table table-bordered table-striped table-hover">
                                 <thead>
                                     <tr>
@@ -142,6 +148,50 @@ table.dataTable td {
 
 </section>
 <?php show_my_confirm('hapusDetail', 'hapus-detail', 'Hapus Data PO Ini?', 'Ya, Hapus Data Ini', 'Batal Hapus data'); ?>
+<?php if ( ! empty($bolehTambah)) { ?>
+<div class="modal fade" id="modal-walkin" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <form id="form-walkin" autocomplete="off" onsubmit="return false">
+        <div class="modal-header py-2"><h5 class="modal-title"><i class="fas fa-walking mr-1 text-primary"></i>Penawaran Walk-in</h5><button type="button" class="close" data-dismiss="modal">&times;</button></div>
+        <div class="modal-body">
+            <div class="form-row">
+                <div class="form-group col-md-8"><label>Customer <span class="text-danger">*</span></label>
+                    <select name="kode_cus" id="wi-cus" class="form-control" required style="width:100%"><option value="">— cari customer —</option>
+                        <?php foreach ($dataCustomer as $cs) { ?><option value="<?php echo html_escape($cs->kode_cus); ?>"><?php echo html_escape($cs->nama_cus . ($cs->kota ? ' · ' . $cs->kota : '')); ?></option><?php } ?></select>
+                    <small class="text-muted">Customer baru: tambahkan dulu di menu Customer.</small></div>
+                <div class="form-group col-md-4"><label>Jenis bayar</label><select name="status_service" class="form-control"><option value="C">Cash</option><option value="W">Warranty</option><option value="GW">Goodwill</option><option value="I">Internal</option></select></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-3"><label>No. polisi</label><input name="licence_plate" class="form-control text-uppercase" placeholder="L 1234 AB"></div>
+                <div class="form-group col-md-4"><label>VIN / no. rangka</label><input name="vin" class="form-control text-uppercase"></div>
+                <div class="form-group col-md-3"><label>Tipe kendaraan</label><input name="vehicle_type" class="form-control" placeholder="mis. Axor 2528"></div>
+                <div class="form-group col-md-2"><label>KM</label><input name="mileage" class="form-control" inputmode="numeric"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-9 mb-0"><label>Keluhan / permintaan</label><textarea name="customer_complain" rows="2" maxlength="35" class="form-control" placeholder="singkat (maks. 35 huruf)"></textarea></div>
+                <div class="form-group col-md-3 mb-0"><label class="d-block">Free service</label><div class="custom-control custom-switch mt-2"><input type="checkbox" class="custom-control-input" id="wi-fs" name="free_service" value="Y"><label class="custom-control-label" for="wi-fs">Ya</label></div></div>
+            </div>
+        </div>
+        <div class="modal-footer py-2"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button><button type="submit" class="btn btn-primary" id="wi-simpan"><i class="fas fa-arrow-right mr-1"></i>Lanjut isi penawaran</button></div>
+        </form>
+    </div></div>
+</div>
+<script>
+$(function () {
+    if ($.fn.select2) $('#wi-cus').select2({ theme: 'bootstrap4', dropdownParent: $('#modal-walkin'), width: '100%' });
+    $('#form-walkin').on('submit', function () {
+        var $b = $('#wi-simpan').prop('disabled', true);
+        $.post('<?php echo site_url('EstimasiPenawaranService/walkin'); ?>', $(this).serialize(), null, 'json').done(function (o) {
+            if (!o.status) { Swal.fire({ icon: 'error', title: o.pesan }); return; }
+            $('#modal-walkin').modal('hide'); $('#form-walkin')[0].reset(); $('#wi-cus').val('').trigger('change');
+            $('#tabel-appointment').DataTable().ajax.reload(null, false);
+            Swal.fire({ icon: 'success', title: o.pesan, showConfirmButton: false, timer: 1400 });
+            $('<button class="process-estimasi d-none">').attr('data-id', o.id).appendTo('body').trigger('click').remove();
+        }).fail(function () { Swal.fire({ icon: 'error', title: 'Gagal menyimpan walk-in.' }); }).always(function () { $b.prop('disabled', false); });
+    });
+});
+</script>
+<?php } ?>
 
 </section><!-- /.modal-content -->
 <script type="text/javascript">

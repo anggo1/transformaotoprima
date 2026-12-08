@@ -30,42 +30,40 @@ public function showPart()
 	{
 		ini_set('memory_limit', '512M');
 		set_time_limit(3600);
-        $idlokasi = $this->session->userdata['lokasi'];
-        $idlevel = $this->session->userdata['id_level'];
+		$this->load->library('gudang');
 		$list = $this->Mod_po_masuk->get_datatables();
 		$data = array();
 		$no = $_POST['start'];
 		foreach ($list as $p) {
 			$no++;
-			$row = array();
-			$row[] = "$no";
-			$row[] = $p->no_part;
-                $row[] = $p->nama_part;
-                $row[] = $p->satuan;
-                 if (($idlevel !='12') && $idlokasi =='Cibitung'){
-                    $row[] = $p->stok_cbt;
-                    //$row[] = $p->lok_cbt;
-                    $row[] = nf($p->hrg_net_cbt);
-                }elseif (($idlevel !='12') && $idlokasi=='Jakarta'){
-                        $row[] = $p->stok_jkt;
-                        //$row[] = $p->lok_jkt;
-                    $row[] = nf($p->hrg_net_jkt);
-                }elseif (($idlevel !='1' or $idlevel !='12') && $idlokasi=='Surabaya'){
-                            $row[] = $p->stok_sby;
-                            //$row[] = $p->lok_sby;
-                    		$row[] = nf($p->hrg_net_sby);
-							}
-			$data[] = $row;
+			$hj = $this->gudang->harga_jual($p);
+			$data[] = array("$no", $p->no_part, $p->nama_part, $p->satuan, $hj['stok'] + 0,
+				$hj['harga'] > 0 ? nf($hj['harga']) : '<span class="text-danger">isi manual</span>', $hj['status']);
 		}
-
 		$output = array(
 			"draw" => $_POST['draw'],
 			"recordsTotal" => $this->Mod_po_masuk->count_all(),
 			"recordsFiltered" => $this->Mod_po_masuk->count_filtered(),
 			"data" => $data,
 		);
-		//output to json format
 		echo json_encode($output);
+	}
+	/** ubah harga jual per baris (harga sesuai PO customer) */
+	public function updateHarga()
+	{
+		$this->load->library('gudang');
+		$harga = round(Gudang::angka($this->input->post('harga')));
+		if ($harga <= 0) $this->json(array('status' => false, 'pesan' => 'Harga harus lebih dari 0.'));
+		$this->Mod_po_masuk->update_harga($this->input->post('id'), $harga);
+		$this->json(array('status' => true));
+	}
+	/** isi part PO dari estimasi penawaran */
+	public function ambilPenawaran()
+	{
+		$id_po = trim((string) $this->input->post('id_po_masuk'));
+		$id_pen = trim((string) $this->input->post('id_penawaran'));
+		if ($id_po === '' || $id_pen === '') $this->json(array('status' => false, 'pesan' => 'Pilih penawaran.'));
+		$this->json($this->Mod_po_masuk->ambil_penawaran($id_po, $id_pen));
 	}
 	public function cariKode($id)
 	{
@@ -76,9 +74,8 @@ public function showPart()
 	{
 		
 		$data 	= $this->input->post();
-		$data['dataPo'] = $this->Mod_po_masuk->insertDetailPo($data);
-		
-		echo json_encode($data);
+		$n = $this->Mod_po_masuk->insertDetailPo($data);
+		$this->json(array('status' => $n > 0, 'pesan' => $n > 0 ? '' : 'Part tidak ditemukan di master barang.'));
 	}
 	public function updateDetailPo()
 	{

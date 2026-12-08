@@ -1,12 +1,12 @@
-<style>
-    .inEdit {
-        background-color: #FFFFFF;
-        border: 2px solid #000;
-        border-radius: 5px;
-        padding: 0;
-    }
-</style>
-<table class="table table-striped  table-bordered table-hover nowrap" id="listpomasuk">
+<?php
+$sf = '';
+$lok = $this->session->userdata['lokasi'];
+if ($lok == 'Cibitung') $sf = 'cbt';
+if ($lok == 'Jakarta') $sf = 'jkt';
+if ($lok == 'Surabaya') $sf = 'sby';
+$h = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
+?>
+<table class="table table-sm table-striped table-bordered table-hover nowrap" id="listpomasuk" style="width:100%">
     <thead>
         <tr>
             <th>No</th>
@@ -15,7 +15,7 @@
             <th>Satuan</th>
             <th>Stok</th>
             <th>Harga Satuan</th>
-            <th>Qty Keluar</th>
+            <th style="width:130px">Qty Keluar</th>
             <th>Total</th>
             <th>Aksi</th>
         </tr>
@@ -23,122 +23,51 @@
     <tbody>
         <?php
         $no = 1;
-        $idlokasi = $this->session->userdata['lokasi'];
-        $no = 1;
+        $grand = 0;
         foreach ($dataDetail as $s) {
-            if ($idlokasi == 'Cibitung') {
-                $stok = $s->stok_cbt;
-                $harga = $s->hrg_net_cbt;
-            }
-            if ($idlokasi == 'Jakarta') {
-                $stok = $s->stok_jkt;
-                $harga = $s->hrg_net_jkt;
-            }
-            if ($idlokasi == 'Surabaya') {
-                $stok = $s->stok_sby;
-                $harga = $s->hrg_net_sby;
-            }
+            $stok = $sf !== '' ? (float) $s->{'stok_' . $sf} : 0;
+            $harga = (float) $s->hrg_part;
+            $qty = (float) $s->jumlah;
+            $grand += $harga * $qty;
+            $kurang = $qty > $stok;
         ?>
-            <tr>
+            <tr class="<?php echo $kurang ? 'table-danger' : ''; ?>">
                 <td><?php echo $no; ?></td>
-                <td><?php echo $s->no_part; ?></td>
-                <td><?php echo $s->nama_part; ?></td>
-                <td><?php echo $s->satuan; ?></td>
-                <td><?php echo $stok; ?></td>
-                <td><?php echo nf($harga); ?></td>
-                <td class="jml">
-                    <input type="number" name="qty_keluar[]" id="qty_keluar[]"
-                        value="<?php echo $s->jumlah ?>"
-                        onkeypress="saveJumlah(event,'<?php echo $s->id; ?>','<?php echo $s->id_keluar; ?>',$(this).val() )"
-                        class="form-control col-sm-10">
-                    <input type="hidden" name="no_part[]" id="no_part[]" value="<?php echo $s->no_part; ?>">
-                    <input type="hidden" name="nama_part[]" id="nama_part[]" value="<?php echo $s->nama_part; ?>">
-                    <input type="hidden" name="stok[]" id="stok[]" value="<?php echo $stok; ?>">
-                    <input type="hidden" name="stok_jkt[]" id="stok_jkt[]" value="<?php echo $s->stok_jkt; ?>">
-                    <input type="hidden" name="stok_cbt[]" id="stok_cbt[]" value="<?php echo $s->stok_cbt; ?>">
-                    <input type="hidden" name="stok_sby[]" id="stok_sby[]" value="<?php echo $s->stok_sby; ?>">
+                <td><?php echo $h($s->no_part); ?></td>
+                <td><?php echo $h($s->nama_part); ?></td>
+                <td><?php echo $h($s->satuan); ?></td>
+                <td class="text-center"><?php echo $stok + 0; ?></td>
+                <td class="text-right"><?php echo nf($harga); ?></td>
+                <td>
+                    <input type="number" min="0" step="any" name="qty_keluar[]" value="<?php echo $qty + 0; ?>"
+                        data-id="<?php echo (int) $s->id; ?>" class="form-control form-control-sm qty-keluar" title="<?php echo $kurang ? 'Stok tidak cukup' : ''; ?>">
+                    <input type="hidden" name="id_detail[]" value="<?php echo (int) $s->id; ?>">
                 </td>
-                <td><?php
-                    if (!empty($s->jumlah)) {
-                        if (empty($s->hrg_part)) {
-                            echo nf($harga * $s->jumlah);
-                        } else {
-                            echo nf($harga * $s->jumlah);
-                        }
-                    }
-                    ?></td>
+                <td class="text-right"><?php echo nf($harga * $qty); ?></td>
                 <td class="text-center">
-                    <div class="input-group mb-3 danger">
-                        <div class="input-group-prepend">
-                            <span class="input-group-text btn bg-danger" onclick="delData(event,'<?php echo $s->id; ?>','<?php echo $s->id_keluar; ?>')"><i class="fas fa-trash"></i></span>
-                        </div>
-                    </div>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="delData(event,'<?php echo (int) $s->id; ?>')" title="Hapus"><i class="fas fa-trash"></i></button>
                 </td>
             </tr>
         <?php
             $no++;
         }
+        if ( ! $dataDetail) {
+            echo '<tr><td colspan="9" class="text-center text-muted">Belum ada part. Klik Pilih Penawaran atau Tambah Barang.</td></tr>';
+        }
         ?>
     </tbody>
-    <tfoot></tfoot>
+    <?php if ($dataDetail): ?>
+    <tfoot>
+        <tr><th colspan="7" class="text-right">Total</th><th class="text-right"><?php echo nf($grand); ?></th><th></th></tr>
+    </tfoot>
+    <?php endif; ?>
 </table>
 <script language="javascript">
-    var MyTable = $('#listpomasuk').dataTable({
-        "responsive": false,
-        "paging": true,
-        "lengthChange": true,
-        "searching": true,
-        "ordering": false,
-        "info": true
+    // qty tersimpan otomatis saat diubah (tidak perlu tekan Enter); saat Simpan qty di layar juga ikut dikirim
+    $('#listpomasuk').off('change', '.qty-keluar').on('change', '.qty-keluar', function () {
+        $.post("<?php echo base_url('Part_keluar/updateJumlah') ?>", { id: $(this).data('id'), jml_part: $(this).val() });
     });
-
-    function saveHarga(e, id, id_keluar, hrg_part) {
-        if (e.keyCode === 13) {
-            e.preventDefault();
-            $.ajax({
-                type: "POST",
-                url: "<?php echo base_url('Part_keluar/updateHarga') ?>",
-                data: {
-                    'id': id,
-                    'hrg_part': hrg_part,
-                },
-                success: function(response) {
-                    tampilDetail(id_keluar);
-                }
-            });
-        }
-    }
-
-    function saveJumlah(e, id, id_keluar, jml_part) {
-        if (e.keyCode === 13) {
-            e.preventDefault();
-            $.ajax({
-                type: "POST",
-                url: "<?php echo base_url('Part_keluar/updateJumlah') ?>",
-                data: {
-                    'id': id,
-                    'jml_part': jml_part,
-                },
-
-                success: function(response) {
-                    tampilDetail(id_keluar);
-                }
-            });
-        }
-    }
-
-    function delData(e, id_detail, id_keluar) {
-        $.ajax({
-            type: "POST",
-            url: "<?php echo base_url('Part_keluar/deletepartDetail') ?>",
-            data: {
-                'id': id_detail,
-                'id_keluar': id_keluar,
-            },
-
-            success: function(response) {
-                tampilDetail(id_keluar);
-            }
-        });
-    }
+    $('#listpomasuk').off('keypress', '.qty-keluar').on('keypress', '.qty-keluar', function (e) {
+        if (e.keyCode === 13) { e.preventDefault(); $(this).trigger('change').blur(); }
+    });
 </script>

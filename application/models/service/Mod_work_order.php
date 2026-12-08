@@ -211,7 +211,7 @@ $this->db->group_end(); // Tutup kurung utama
         $query = "SELECT max(spk) AS maxKode FROM tbl_af_detail_estimasi_penawaran WHERE spk LIKE '%$date%'";
         $hasil = $ci_kons->db->query($query)->row_array();
         $noOrder = $hasil['maxKode'];
-        $noUrut = (int)substr((string) $noOrder, 8, 4);
+        $noUrut = (int)substr((string) $noOrder, 7, 4);
         $noUrut++;
         $tahun = substr($date, 0, 2);
         $bulan = substr($date, 2, 2);
@@ -264,6 +264,11 @@ $this->db->group_end(); // Tutup kurung utama
     }
     function inputWorkOrder($data)
     {
+        // v26: WO yang sudah aktif tidak dibuat dobel di tbl_after_sales_work_order
+        if ($this->db->where('wo_no', (string) $data['wo_no'])->count_all_results('tbl_after_sales_work_order') > 0) {
+            $this->db->where('wo_no', (string) $data['wo_no'])->update('tbl_after_sales', array('work_order' => (string) $data['wo_no']));
+            return 1;
+        }
 
         $sql = "INSERT INTO tbl_after_sales_work_order SET
         wo_no     ='" . $this->db->escape_str((string) $data['wo_no']) . "',
@@ -280,146 +285,103 @@ $this->db->group_end(); // Tutup kurung utama
 
         return $this->db->affected_rows();
     }
-    function deleteOperation($id, $spk)
+    /* v26: hapus satu operasi berdasarkan SPK-nya di WO tsb (dulu: "id_detail = 'id|spk'" ikut menghapus
+       baris part estimasi lain yang id-nya kebetulan sama) */
+    function deleteOperation($id, $spk, $wo_no = '')
     {
-        $sql = "DELETE FROM tbl_af_detail_estimasi_penawaran WHERE id_detail='".$this->db->escape_str((string) $id)."' or spk='".$this->db->escape_str((string) $spk)."'";
-
-        $this->db->query($sql);
-        $sql2 = "DELETE FROM tbl_after_sales_detail_wo WHERE id_detail='".$this->db->escape_str((string) $id)."' OR spk='".$this->db->escape_str((string) $spk)."'";
-
-        $this->db->query($sql2);
-
-        return $this->db->affected_rows();
+        $spk = trim((string) $spk);
+        if ($spk === '') {
+            $this->db->where('id_detail', (int) $id)->where('(spk IS NULL OR spk = \'\')', null, false)->delete('tbl_after_sales_detail_wo');
+            return $this->db->affected_rows();
+        }
+        $this->db->trans_start();
+        $w = array('spk' => $spk); if ($wo_no !== '') $w['wo_no'] = $wo_no;
+        $this->db->where($w)->delete('tbl_after_sales_detail_wo');
+        $n = $this->db->affected_rows();
+        $this->db->where($w)->delete('tbl_af_detail_estimasi_penawaran');
+        $this->db->where($w)->delete('tbl_after_sales_labor');
+        $this->db->trans_complete();
+        return $n;
     }
     function deleteMechanic($id)
     {
-        $sql = "DELETE FROM tbl_after_sales_labor WHERE id_labor='".$this->db->escape_str((string) $id)."'";
-
-        $this->db->query($sql);
-
-        return $this->db->affected_rows();
-    }
-    function start_work($id_detail, $no_work_order)
-    {
-        $tgl_mulai  = date('Y-m-d H:i:s');
-        $jam_mulai  = date("H:i:s");
-        $sql2 = "UPDATE tbl_after_sales_detail_wo SET
-        start_date     = NOW(),
-        status     ='R' WHERE id_detail='" . $this->db->escape_str((string) $id_detail) . "'";
-
-        $this->db->query($sql2);
-
-        return $this->db->affected_rows();
-    }
-    //total_pause     ='".$menit.",".$detik."',
-    function pause_work($id_detail, $no_work_order, $total)
-    {
-        $waktu_input = '';
-        $ci_kons = get_instance();
-        $query = "SELECT total_pause FROM tbl_after_sales_detail_wo WHERE id_detail = '".$this->db->escape_str((string) $id_detail)."'";
-        $hasil = $ci_kons->db->query($query)->row_array();
-        $pause = $hasil['total_pause'];
-        empty($pause) ? $waktu_input = $total : $waktu_input = $total + $pause;
-
-        $sql2 = "UPDATE tbl_after_sales_detail_wo SET
-        total_pause     ='" . $this->db->escape_str((string) $waktu_input) . "',
-        status     ='P' WHERE id_detail='" . $this->db->escape_str((string) $id_detail) . "'";
-
-        $this->db->query($sql2);
-
+        $this->db->where('id_labor', (int) $id)->delete('tbl_after_sales_labor');
         return $this->db->affected_rows();
     }
 
-    function end_work($id_detail, $no_work_order,$wo_no, $total)
+    /* ---------- v26: status kerja per operasi (jam desimal, 1,5 = 1 jam 30 menit) ---------- */
+    public static function jam_desimal($v)
     {
-        $tgl_jam_sekarang  = date("Y-m-d H:i:s");
-        $tgl_sekarang  = date("Y-m-d");
-        $jam_sekarang  = date("H:i:s");
-        $waktu_input = '';
-        $ci_kons = get_instance();
-        $query = "SELECT total_pause FROM tbl_after_sales_detail_wo WHERE id_detail = '".$this->db->escape_str((string) $id_detail)."'";
-        $hasil = $ci_kons->db->query($query)->row_array();
-        $pause = $hasil['total_pause'];
-        empty($pause) ? $waktu_input = $total : $waktu_input = $total + $pause;
-        $sql2 = "UPDATE tbl_after_sales_detail_wo SET
-        end_date    ='" . $this->db->escape_str((string) $tgl_jam_sekarang) . "',
-        total_time    ='" . $this->db->escape_str((string) $waktu_input) . "',
-        status     ='F' WHERE id_detail='" . $this->db->escape_str((string) $id_detail) . "'";
-
-        $cek_data = $this->db->get_where('tbl_after_sales_detail_wo', [
-            'wo_no'  => $wo_no,
-            'status' => 'F'
-        ]);
-
-        // 2. Jika data ditemukan (lebih dari 0 baris)
-        if ($cek_data->num_rows() == 0) {
-
-            // 3. Siapkan data yang akan diubah
-            $data_update = [
-                'date_close_wo' => $tgl_sekarang,
-                'clockout'      => $jam_sekarang,
-                'status'        => 'F'
-            ];
-
-            // 4. Lakukan proses UPDATE menggunakan Query Builder yang aman dari SQL Injection
-            $this->db->where('wo_no', $no_work_order);
-            $this->db->update('tbl_after_sales', $data_update);
-        }
-        
-        $this->db->query($sql2);
-        
-
-        
-
-        
-
+        return (float) str_replace(',', '.', trim((string) $v));
+    }
+    private function detail_wo($id_detail)
+    {
+        return $this->db->get_where('tbl_after_sales_detail_wo', array('id_detail' => (int) $id_detail))->row();
+    }
+    private function segmen($r)
+    {
+        // lama segmen berjalan (sejak Start terakhir) dalam jam
+        if ( ! $r || $r->status !== 'R' || empty($r->start_date) || substr((string) $r->start_date, 0, 4) === '0000') return 0.0;
+        $d = time() - strtotime($r->start_date);
+        return $d > 0 ? $d / 3600 : 0.0;
+    }
+    function start_work($id_detail, $no_work_order = null)
+    {
+        $r = $this->detail_wo($id_detail);
+        if ( ! $r || $r->status === 'R' || $r->status === 'F') return 0;
+        $this->db->where('id_detail', (int) $id_detail)->update('tbl_after_sales_detail_wo', array('start_date' => date('Y-m-d H:i:s'), 'status' => 'R'));
+        return $this->db->affected_rows();
+    }
+    function pause_work($id_detail, $no_work_order = null, $total = null)
+    {
+        $r = $this->detail_wo($id_detail);
+        if ( ! $r || $r->status !== 'R') return 0;
+        $jeda = round(self::jam_desimal($r->total_pause) + $this->segmen($r), 2);
+        $this->db->where('id_detail', (int) $id_detail)->update('tbl_after_sales_detail_wo', array('total_pause' => $jeda, 'status' => 'P'));
+        return $this->db->affected_rows();
+    }
+    function end_work($id_detail, $no_work_order = null, $wo_no = null, $total = null)
+    {
+        // Complete satu operasi. WO TIDAK ikut ditutup (dulu operasi pertama yang selesai langsung menutup WO);
+        // WO ditutup lewat tombol "Selesaikan WO".
+        $r = $this->detail_wo($id_detail);
+        if ( ! $r || $r->status === 'F') return 0;
+        $jam = round(self::jam_desimal($r->total_pause) + $this->segmen($r), 2);
+        $this->db->where('id_detail', (int) $id_detail)->update('tbl_after_sales_detail_wo', array('end_date' => date('Y-m-d H:i:s'), 'total_time' => $jam, 'status' => 'F'));
         return $this->db->affected_rows();
     }
     function finish_work($wo_no)
     {
-        $tgl_jam_sekarang  = date("Y-m-d H:i:s");
-        $waktu_input = '';
-        $ci_kons = get_instance();
-        $query = "SELECT id_detail, total_pause, total_time, start_date FROM tbl_after_sales_detail_wo WHERE wo_no = '".$this->db->escape_str((string) $wo_no)."' AND status != 'F'";
-        $hasil = $ci_kons->db->query($query)->row_array();
-        if (!empty($hasil)) {
-
-        if (empty($hasil['total_pause'])) {
-            $pause = 0;
-        } else {
-            $pause = $hasil['total_pause'];
+        // dulu: UPDATE ... WHERE status != 'F' tanpa wo_no -> operasi semua WO lain ikut berstatus selesai
+        $wo_no = (string) $wo_no;
+        if ($wo_no === '') return 0;
+        $this->db->trans_start();
+        foreach ($this->db->where('wo_no', $wo_no)->where("(status IS NULL OR status <> 'F')", null, false)->get('tbl_after_sales_detail_wo')->result() as $r) {
+            $jam = round(self::jam_desimal($r->total_pause) + $this->segmen($r), 2);
+            $this->db->where('id_detail', $r->id_detail)->update('tbl_after_sales_detail_wo', array('end_date' => date('Y-m-d H:i:s'), 'total_time' => $jam, 'status' => 'F'));
         }
+        $this->db->where('wo_no', $wo_no)->update('tbl_after_sales', array('date_close_wo' => date('Y-m-d'), 'clockout' => date('H:i:s'), 'status' => 'F'));
+        $n = $this->db->affected_rows();
+        $this->db->trans_complete();
+        return $this->db->trans_status() ? max(1, $n) : 0;
+    }
 
-        $id_detail = $hasil['id_detail'];
-
-        $tgl_jam_mulai  = $hasil['start_date'];
-        $start = new DateTime($tgl_jam_mulai);
-        $end = new DateTime($tgl_jam_sekarang);
-        $interval = $start->diff($end);
-
-        $jam = $interval->format('%h');
-        $menit = $interval->format('%i');
-        $total = $jam . '.' . $menit;
-
-        empty($pause) ? $waktu_input = $total : $waktu_input = $total + $pause;
-        $sql = "UPDATE tbl_after_sales_detail_wo SET
-        end_date    ='" . $this->db->escape_str((string) $tgl_jam_sekarang) . "',
-        total_time    ='" . $this->db->escape_str((string) $waktu_input) . "',
-        status     ='F' WHERE status !='F'";
-        $this->db->query($sql);
-
-        }
-            $tgl_sekarang  = date("Y-m-d");
-            $jam_sekarang  = date("H:i:s");
-            $sql1 = "UPDATE tbl_after_sales SET        
-        date_close_wo    ='" . $this->db->escape_str((string) $tgl_sekarang) . "',
-        clockout    ='" . $this->db->escape_str((string) $jam_sekarang) . "',
-        status     ='F' WHERE wo_no='" . $this->db->escape_str((string) $wo_no) . "'";
-
-            $this->db->query($sql1);
-
-        return $this->db->affected_rows();
+    /* ringkasan untuk tombol & badge */
+    function progres($wo_list)
+    {
+        $o = array();
+        if ( ! $wo_list) return $o;
+        $q = $this->db->select("wo_no, COUNT(*) n, SUM(status='F') f, SUM(status='R') r, SUM(status='P') p", false)
+            ->where_in('wo_no', $wo_list)->group_by('wo_no')->get('tbl_after_sales_detail_wo')->result();
+        foreach ($q as $r) $o[$r->wo_no] = $r;
+        return $o;
+    }
+    function mekanik_per_spk($wo_no)
+    {
+        $o = array();
+        foreach ($this->db->select('spk, nama')->where('wo_no', (string) $wo_no)->order_by('id_labor')->get('tbl_after_sales_labor')->result() as $m) $o[$m->spk][] = trim(str_replace(array('&nbsp;', "\xC2\xA0"), ' ', (string) $m->nama));
+        return $o;
     }
 }
 
-/* End of file Mod_service_appointment.php */
+/* End of file Mod_work_order.php */

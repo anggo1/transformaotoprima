@@ -1,0 +1,32 @@
+TOP ERP - Update v27: Accounting > Invoice & Penagihan
+=====================================================
+Menu baru di grup Accounting (di atas Piutang Usaha). Hak akses disalin dari menu Piutang Usaha.
+
+LANGKAH PASANG
+  1. Backup database.
+  2. Jalankan database/migrasi_v27_invoice.sql di phpMyAdmin (lokal & server). Aman dijalankan berulang.
+  3. Upload file berikut (file baru semua, tidak menimpa file lama):
+       application/controllers/Invoice.php
+       application/models/accounting/Mod_invoice.php
+       application/views/accounting/invoice/index.php
+       application/views/accounting/invoice/form.php
+       application/views/accounting/invoice/setting.php
+       application/views/accounting/invoice/cetak.php
+  4. Buka Accounting > Invoice & Penagihan > Pengaturan: cek akun pendapatan part / jasa / lain-lain,
+     isi rekening bank, nama penanda tangan, dan tanggal mulai antrian.
+
+ALUR
+  Gudang       : Surat Jalan / DO PO customer dan DO Non PO (untuk customer) -> antrian "Siap ditagih".
+                 DO antar gudang / antar cabang TOP / PK body repair tidak ditagih.
+                 Part di DO Work Order TIDAK ditagih dari gudang (sudah masuk invoice WO-nya).
+  After Sales  : WO berstatus Selesai. Isi invoice = jasa + part dari Estimasi Penawaran Service (harga setelah diskon)
+                 + surcharge. Cash -> ditagih ke customer. Warranty / Goodwill / Free service -> ditagih ke principal
+                 (default PT Daimler Commercial Vehicles Indonesia, bisa diubah). Internal -> tidak ditagih.
+  Marketing    : Penjualan unit yang belum diposting -> tombol Invoice memakai posting menu Penjualan Unit
+                 (DPP, PPN, titipan BBN, fee mediator & komisi ikut dijurnal).
+  Beberapa DO / WO milik customer yang sama bisa dicentang lalu dijadikan SATU invoice.
+  Saat disimpan: Piutang (D) / Pendapatan (K) / PPN Keluaran (K), masuk Piutang Usaha, Umur Piutang & laporan PPN.
+  Satu dokumen tidak bisa ditagih dua kali. Invoice dibatalkan -> jurnal dihapus, dokumen kembali ke antrian.
+  Pembayaran dicatat dari tombol Bayar (sama dengan menu Piutang Usaha, termasuk potongan PPh 23).
+  Cetak invoice A4: kop Mercedes-Benz seperti dokumen After Sales, referensi DO/PO/WO/VIN, terbilang,
+  rekening bank, tanda tangan, stempel LUNAS otomatis.

@@ -14,6 +14,11 @@ class Mod_lapservice extends CI_Model
     public function daftar(array $f)
     {
         $this->db->from('tbl_after_sales');
+        if ( ! empty($f['wo'])) {
+            // pencarian nomor WO: tanpa filter tanggal / status / SA / jenis / customer
+            $this->db->like('wo_no', $f['wo']);
+            $f = array('wo' => $f['wo']);
+        }
         if ( ! empty($f['dari'])) $this->db->where('date_open_wo >=', $f['dari']);
         if ( ! empty($f['sampai'])) $this->db->where('date_open_wo <=', $f['sampai']);
         if ( ! empty($f['status'])) $this->db->where('status', $f['status']);
@@ -115,6 +120,9 @@ class Mod_lapservice extends CI_Model
         $po = $this->part_order(array($wo)); $r->part_order = $po[$wo] ?? array();
         $r->part_req = $this->t('tbl_after_sales_part_request') ? $this->db->order_by('id_request')->get_where('tbl_after_sales_part_request', array('wo_no' => $wo))->result() : array();
         $pv = $this->servis_sebelumnya($r); $r->prev_mileage = $pv ? trim((string) $pv->mileage) : ''; $r->prev_date = $pv ? $pv->date_open_wo : null; $r->prev_wo = $pv ? $pv->wo_no : '';
+        // penawaran gudang yang diikat ke WO / appointment ini (Use On, v17b)
+        $r->pen_gudang = $this->t('tbl_wh_estimasi_penawaran') && $this->db->field_exists('use_on', 'tbl_wh_estimasi_penawaran')
+            ? $this->db->select('id_estimasi_penawaran, kode_estimasi_penawaran, tgl_estimasi_penawaran')->get_where('tbl_wh_estimasi_penawaran', array('use_on' => $wo))->result() : array();
         $r->part_keluar = $this->t('tbl_wh_detail_part_keluar_service') ? $this->db->get_where('tbl_wh_detail_part_keluar_service', array('wo_no' => $wo))->result() : array();
         return $r;
     }

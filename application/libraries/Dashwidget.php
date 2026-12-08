@@ -28,7 +28,7 @@ class Dashwidget
         'wh_tren'        => array('Mutasi barang 30 hari', 'Gudang', 'fa-chart-bar', 8, 'LaporanGudang', 'Qty masuk & keluar harian'),
         'wh_nilai'       => array('Nilai stok per gudang', 'Gudang', 'fa-coins', 4, 'LaporanGudang', 'Komposisi nilai persediaan per lokasi'),
         'wh_stok_min'    => array('Stok di bawah minimum', 'Gudang', 'fa-exclamation-triangle', 6, 'LaporanGudang', 'Barang yang perlu dipesan ulang'),
-        'wh_top_pakai'   => array('Barang paling banyak dipakai', 'Gudang', 'fa-fire', 6, 'LaporanGudang', '10 barang dengan nilai pemakaian terbesar 90 hari'),
+        'wh_top_pakai'   => array('Barang paling banyak dipakai', 'Gudang', 'fa-fire', 6, 'LaporanGudang', '10 barang dengan qty keluar terbanyak 90 hari'),
         'wh_opname'      => array('Stock opname', 'Gudang', 'fa-clipboard-check', 4, 'OpnameStok', 'Dokumen opname berjalan & akurasi terakhir'),
         'wh_kenaikan'    => array('Kenaikan harga beli', 'Gudang', 'fa-chart-line', 4, 'LaporanGudang', 'Inflasi harga beli tahun ini vs tahun lalu'),
         'wh_slow'        => array('Slow moving', 'Gudang', 'fa-hourglass-end', 4, 'LaporanGudang', 'Nilai stok yang tidak keluar > 180 hari'),
@@ -85,6 +85,10 @@ class Dashwidget
         return array('judul' => $judul, 'tipe' => $tipe, 'labels' => array_values($labels), 'seri' => $s, 'format' => $format, 'tinggi' => 240) + $extra;
     }
     private static function e($s) { return html_escape((string) $s); }
+    /** rupiah format akuntansi untuk nilai KPI & sel tabel: "Rp." rata kiri, angka rata kanan (v19) */
+    private static function rp($n) { return abs((float) $n) < 0.005 ? '-' : rp_akt((float) $n); }
+    /** rupiah di dalam kalimat (teks biasa) */
+    private static function rpt($n) { return 'Rp. ' . nf_acc($n); }
     private static function a($url, $teks) { return '<a href="' . site_url($url) . '">' . html_escape((string) $teks) . '</a>'; }
 
     /** ambil data widget; null bila tidak tersedia */
@@ -108,10 +112,10 @@ class Dashwidget
         if ( ! $this->t('tbl_acc_setting')) return array('tipe' => 'html', 'html' => '<span class="text-muted">Modul akuntansi belum disiapkan.</span>');
         $k = $this->keu(); $t = $k->tren; $lalu = array_slice($t, -2, 1); $lalu = $lalu ? $lalu[0]['laba'] : 0;
         return array('tipe' => 'kpi', 'item' => array(
-            self::kpi('Kas & bank', nf_acc($k->kas), 'saldo hari ini', 'LaporanKeuangan/mutasi_kas', 'fa-wallet'),
-            self::kpi('Piutang usaha', nf_acc($k->piutang->sisa), nf($k->piutang->n) . ' faktur · lewat tempo ' . nf_acc($k->piutang->sisa_lewat), 'LaporanKeuangan/umur_piutang', 'fa-hand-holding-usd', $k->piutang->sisa_lewat > 0 ? 'warn' : ''),
-            self::kpi('Hutang usaha', nf_acc($k->hutang->sisa), nf($k->hutang->n) . ' faktur · lewat tempo ' . nf_acc($k->hutang->sisa_lewat), 'LaporanKeuangan/umur_hutang', 'fa-file-invoice-dollar', $k->hutang->sisa_lewat > 0 ? 'red' : ''),
-            self::kpi('Laba bulan ini', nf_acc($k->laba_bulan_ini), 'bulan lalu ' . nf_acc($lalu), 'LaporanKeuangan/laba_rugi', 'fa-chart-line', $k->laba_bulan_ini < 0 ? 'red' : ''),
+            self::kpi('Kas & bank', self::rp($k->kas), 'saldo hari ini', 'LaporanKeuangan/mutasi_kas', 'fa-wallet'),
+            self::kpi('Piutang usaha', self::rp($k->piutang->sisa), nf($k->piutang->n) . ' faktur · lewat tempo ' . self::rpt($k->piutang->sisa_lewat), 'LaporanKeuangan/umur_piutang', 'fa-hand-holding-usd', $k->piutang->sisa_lewat > 0 ? 'warn' : ''),
+            self::kpi('Hutang usaha', self::rp($k->hutang->sisa), nf($k->hutang->n) . ' faktur · lewat tempo ' . self::rpt($k->hutang->sisa_lewat), 'LaporanKeuangan/umur_hutang', 'fa-file-invoice-dollar', $k->hutang->sisa_lewat > 0 ? 'red' : ''),
+            self::kpi('Laba bulan ini', self::rp($k->laba_bulan_ini), 'bulan lalu ' . self::rpt($lalu), 'LaporanKeuangan/laba_rugi', 'fa-chart-line', $k->laba_bulan_ini < 0 ? 'red' : ''),
         ));
     }
     private function w_keu_tren()
@@ -125,8 +129,8 @@ class Dashwidget
     {
         $this->CI->load->library('akuntansi'); $this->CI->load->model('accounting/Mod_acctrx');
         $b = array(); $tot = 0;
-        foreach ($this->CI->Mod_acctrx->saldo_kas() as $s) { $b[] = array(self::e($s->nama) . '<div class="small text-muted">' . self::e($s->kode) . '</div>', nf_acc($s->saldo)); $tot += $s->saldo; }
-        if ($b) $b[] = array('<b>Total</b>', '<b>' . nf_acc($tot) . '</b>');
+        foreach ($this->CI->Mod_acctrx->saldo_kas() as $s) { $b[] = array(self::e($s->nama) . '<div class="small text-muted">' . self::e($s->kode) . '</div>', self::rp($s->saldo)); $tot += $s->saldo; }
+        if ($b) $b[] = array('<b>Total</b>', '<b>' . self::rp($tot) . '</b>');
         return array('tipe' => 'tabel', 'kolom' => array(array('Akun'), array('Saldo', 'num')), 'baris' => $b, 'kosong' => 'Belum ada akun kas/bank.', 'link' => array('KasBank', 'Kas & Bank'));
     }
     private function umur($jenis)
@@ -139,7 +143,7 @@ class Dashwidget
             $v[$d <= 0 ? 0 : ($d <= 30 ? 1 : ($d <= 60 ? 2 : ($d <= 90 ? 3 : 4)))] += $sisa;
         }
         return array('tipe' => 'chart', 'chart' => self::g('', 'bar', $lab, array('Sisa' => $v), 'rp', array('seri_warna' => true))
-            , 'link' => array($jenis === 'AR' ? 'LaporanKeuangan/umur_piutang' : 'LaporanKeuangan/umur_hutang', 'Laporan umur'), 'catatan' => 'Total ' . nf_acc(array_sum($v)));
+            , 'link' => array($jenis === 'AR' ? 'LaporanKeuangan/umur_piutang' : 'LaporanKeuangan/umur_hutang', 'Laporan umur'), 'catatan' => 'Total ' . self::rpt(array_sum($v)));
     }
     private function w_keu_umur_ar() { return $this->umur('AR'); }
     private function w_keu_umur_ap() { return $this->umur('AP'); }
@@ -151,7 +155,7 @@ class Dashwidget
             $sisa = (float) $f->total - (float) $f->terbayar; if ($sisa <= 0.004) continue;
             $lewat = $f->jatuh_tempo < date('Y-m-d');
             $b[] = array('<span class="badge badge-' . ($f->jenis === 'AR' ? 'info' : 'warning') . '">' . ($f->jenis === 'AR' ? 'Piutang' : 'Hutang') . '</span>', self::a($f->jenis === 'AR' ? 'Piutang' : 'Hutang', $f->no_faktur) . '<div class="small text-muted">' . self::e($f->kontak) . '</div>',
-                '<span class="' . ($lewat ? 'text-danger font-weight-bold' : '') . '">' . tgl_singkat($f->jatuh_tempo) . '</span>', nf_acc($sisa));
+                '<span class="' . ($lewat ? 'text-danger font-weight-bold' : '') . '">' . tgl_singkat($f->jatuh_tempo) . '</span>', self::rp($sisa));
         }
         return array('tipe' => 'tabel', 'kolom' => array(array('Jenis'), array('Faktur'), array('Jatuh tempo'), array('Sisa', 'num')), 'baris' => $b, 'kosong' => 'Tidak ada faktur jatuh tempo dalam 14 hari.');
     }
@@ -162,7 +166,7 @@ class Dashwidget
         for ($b = 1; $b <= (int) date('n'); $b++) { $lab[] = bulan_singkat($b); $k[] = $p['rows'][$b]->ppn_k; $m[] = $p['rows'][$b]->ppn_m; }
         $ini = $p['rows'][(int) date('n')];
         return array('tipe' => 'chart', 'chart' => self::g('', 'bar', $lab, array('PPN keluaran' => $k, 'PPN masukan' => $m)), 'link' => array('Pajak', 'Perpajakan'),
-            'catatan' => 'Masa ' . bulan_panjang((int) date('n')) . ': ' . ($ini->kb > 0 ? 'kurang bayar ' . nf_acc($ini->kb) . ', setor paling lambat ' . tgl_singkat($ini->jt_setor) : ($ini->lb > 0 ? 'lebih bayar ' . nf_acc($ini->lb) : 'nihil')));
+            'catatan' => 'Masa ' . bulan_panjang((int) date('n')) . ': ' . ($ini->kb > 0 ? 'kurang bayar ' . self::rpt($ini->kb) . ', setor paling lambat ' . tgl_singkat($ini->jt_setor) : ($ini->lb > 0 ? 'lebih bayar ' . self::rpt($ini->lb) : 'nihil')));
     }
 
     /* ======================= GUDANG ======================= */
@@ -177,11 +181,11 @@ class Dashwidget
     {
         $D = $this->gd(); $nilai = 0; $min = 0; foreach ($D['lokasi'] as $x) { $nilai += $x->nilai; $min += $x->min; }
         return array('tipe' => 'kpi', 'item' => array(
-            self::kpi('Nilai persediaan', nf_acc($nilai), nf($D['item']) . ' barang terdaftar', 'ReportWhNilaiStok', 'fa-boxes'),
-            self::kpi('Masuk bulan ini', nf_qty($D['bulan']['masuk']), count($D['bulan']['dok_m']) . ' dokumen · ' . nf_acc($D['bulan']['nm']), 'LaporanGudang/penerimaan', 'fa-arrow-down'),
-            self::kpi('Keluar bulan ini', nf_qty($D['bulan']['keluar']), count($D['bulan']['dok_k']) . ' dokumen · ' . nf_acc($D['bulan']['nk']), 'LaporanGudang/pemakaian', 'fa-arrow-up'),
+            self::kpi('Nilai persediaan', self::rp($nilai), nf($D['item']) . ' barang terdaftar', 'ReportWhNilaiStok', 'fa-boxes'),
+            self::kpi('Masuk bulan ini', nf_qty($D['bulan']['masuk']), count($D['bulan']['dok_m']) . ' dokumen · ' . self::rpt($D['bulan']['nm']), 'LaporanGudang/penerimaan', 'fa-arrow-down'),
+            self::kpi('Keluar bulan ini', nf_qty($D['bulan']['keluar']), count($D['bulan']['dok_k']) . ' dokumen · ' . self::rpt($D['bulan']['nk']), 'LaporanGudang/pemakaian', 'fa-arrow-up'),
             self::kpi('Di bawah stok minimum', nf($min), 'semua gudang', 'LaporanGudang/stok_minimum', 'fa-exclamation-triangle', $min ? 'warn' : ''),
-            self::kpi('PO belum datang', nf($D['po_ap']) . ' baris', nf_acc($D['po_ap_nilai']), 'LaporanGudang/outstanding', 'fa-truck', $D['po_ap'] ? 'blue' : ''),
+            self::kpi('PO belum datang', nf($D['po_ap']) . ' baris', self::rpt($D['po_ap_nilai']), 'LaporanGudang/outstanding', 'fa-truck', $D['po_ap'] ? 'blue' : ''),
         ));
     }
     private function w_wh_tren()
@@ -205,8 +209,9 @@ class Dashwidget
     }
     private function w_wh_top_pakai()
     {
-        $D = $this->gd(); $t = array(); foreach (array_slice($D['top'], 0, 10, true) as $k => $x) $t[$k] = $x['nilai'];
-        return array('tipe' => 'chart', 'chart' => self::g('', 'horizontalBar', array_keys($t), array('Nilai pemakaian' => $t), 'rp', array('tinggi' => 280)), 'link' => array('LaporanGudang/pemakaian', 'Pemakaian'));
+        // v19: diurutkan & ditampilkan berdasarkan qty keluar (bukan nilai rupiah)
+        $D = $this->gd(); $t = array(); foreach (array_slice($D['top_qty'] ?? $D['top'], 0, 10, true) as $k => $x) $t[$k] = $x['qty'];
+        return array('tipe' => 'chart', 'chart' => self::g('', 'horizontalBar', array_keys($t), array('Qty keluar' => $t), 'qty', array('tinggi' => 280)), 'link' => array('LaporanGudang/pemakaian', 'Pemakaian'));
     }
     private function w_wh_opname()
     {
@@ -223,20 +228,20 @@ class Dashwidget
         $this->CI->load->model('warehouse/Mod_hargarata'); $k = $this->CI->Mod_hargarata->kenaikan((int) date('Y'));
         $html = '<div class="dw-big ' . ($k['inflasi'] > 0 ? 'text-danger' : 'text-success') . '">' . ($k['inflasi'] === null ? '-' : ($k['inflasi'] > 0 ? '+' : '') . nf($k['inflasi'], 1) . '%') . '</div>'
             . '<div class="small text-muted">harga beli rata-rata ' . date('Y') . ' vs ' . (date('Y') - 1) . ' (tertimbang qty)</div>'
-            . '<div class="mt-2 small">Dampak biaya <b>' . nf_acc($k['dampak']) . '</b> · naik ' . nf($k['naik']) . ' / turun ' . nf($k['turun']) . ' barang</div>';
+            . '<div class="mt-2 small">Dampak biaya <b>' . self::rpt($k['dampak']) . '</b> · naik ' . nf($k['naik']) . ' / turun ' . nf($k['turun']) . ' barang</div>';
         return array('tipe' => 'html', 'html' => $html, 'link' => array('LaporanGudang/kenaikan_harga', 'Detail kenaikan harga'));
     }
     private function w_wh_slow()
     {
         $this->CI->load->model('warehouse/Mod_lapgudang'); $l = $this->lok(); $r = $this->CI->Mod_lapgudang->slow_moving($l, 180, date('Y-m-d')); $T = $r['total'];
-        $html = '<div class="dw-big">' . nf_acc($T->nilai) . '</div><div class="small text-muted">' . nf($T->n) . ' barang tidak keluar &gt; 180 hari · ' . Mod_lapgudang::$LOKASI[$l] . '</div>'
-            . '<div class="mt-2 small">Tidak pernah keluar: <b class="text-danger">' . nf($T->mati) . '</b> barang (' . nf_acc($T->nilai_mati) . ')</div>';
+        $html = '<div class="dw-big" style="max-width:260px">' . self::rp($T->nilai) . '</div><div class="small text-muted">' . nf($T->n) . ' barang tidak keluar &gt; 180 hari · ' . Mod_lapgudang::$LOKASI[$l] . '</div>'
+            . '<div class="mt-2 small">Tidak pernah keluar: <b class="text-danger">' . nf($T->mati) . '</b> barang (' . self::rpt($T->nilai_mati) . ')</div>';
         return array('tipe' => 'html', 'html' => $html, 'link' => array('LaporanGudang/slow_moving?hari=180&lok=' . $l, 'Slow moving'));
     }
     private function w_wh_po()
     {
         $this->CI->load->model('warehouse/Mod_lapgudang'); $o = $this->CI->Mod_lapgudang->outstanding(date('Y-m-d')); $b = array();
-        foreach (array_slice($o['AP'], 0, 8) as $r) $b[] = array(self::e($r->no), self::e($r->kontak), self::e($r->no_part) . '<div class="small text-muted text-truncate" style="max-width:200px">' . self::e($r->nama) . '</div>', nf_qty($r->sisa), '<span class="' . ($r->hari > 30 ? 'text-danger' : '') . '">' . ($r->hari === null ? '-' : nf($r->hari) . ' hr') . '</span>', nf_acc($r->nilai));
+        foreach (array_slice($o['AP'], 0, 8) as $r) $b[] = array(self::e($r->no), self::e($r->kontak), self::e($r->no_part) . '<div class="small text-muted text-truncate" style="max-width:200px">' . self::e($r->nama) . '</div>', nf_qty($r->sisa), '<span class="' . ($r->hari > 30 ? 'text-danger' : '') . '">' . ($r->hari === null ? '-' : nf($r->hari) . ' hr') . '</span>', self::rp($r->nilai));
         return array('tipe' => 'tabel', 'kolom' => array(array('PO'), array('Pemasok'), array('No. part'), array('Sisa', 'num'), array('Umur', 'num'), array('Nilai', 'num')), 'baris' => $b, 'kosong' => 'Semua PO sudah diterima.', 'link' => array('LaporanGudang/outstanding', 'PO outstanding'));
     }
 
@@ -253,7 +258,7 @@ class Dashwidget
             self::kpi('WO terbuka', nf($buka), 'belum ditutup', 'WorkOrder', 'fa-folder-open', $buka ? 'warn' : ''),
             self::kpi('WO baru bulan ini', nf($baru), 'dibuka sejak ' . tgl_singkat($a), 'WorkOrder', 'fa-plus-circle'),
             self::kpi('WO selesai bulan ini', nf($tutup), 'ditutup', 'WoService', 'fa-check-circle'),
-            self::kpi('Pendapatan jasa', nf_acc($r ? $r->j : 0), 'part ' . nf_acc($r ? $r->p : 0), 'ReportService', 'fa-coins'),
+            self::kpi('Pendapatan jasa', self::rp($r ? $r->j : 0), 'part ' . self::rpt($r ? $r->p : 0), 'ReportService', 'fa-coins'),
         ));
     }
     private function w_as_tren()

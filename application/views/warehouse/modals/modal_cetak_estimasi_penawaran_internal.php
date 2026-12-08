@@ -274,7 +274,7 @@ font-family:Georgia, "Times New Roman", Times, serif;
           <th width="3%" height="31"><div align="center">No</div></th>
           <th width="11%"><div align="center">Part Number</div></th>
           <th ><strong>Description</strong></th>
-          <th ><strong>Pricelist</strong></th>
+          <th ><strong>Harga Jual</strong></th>
           <th ><strong>Discount%</strong></th>
           <th width="8%">Net Price</th>
           <th width="4%"><div align="center">Pcs</div></th>
@@ -293,11 +293,11 @@ font-family:Georgia, "Times New Roman", Times, serif;
             <td><div align="center"><?php echo $no ?></div></td>
             <td><div align="center">&nbsp;<?php echo $d->no_part ?></div></td>
             <td width="39%"><div align="center"><?php echo $d->nama_part ?></div></td>
-            <td width="8%" align="right"><?php echo "Rp. " .nf($d->harga,0,",",".") ?></td>
+            <td width="8%" align="right"><?php echo rp_akt($d->harga) ?></td>
             <td width="6%" align="center"><?php echo (isset($d->diskon_tipe) && $d->diskon_tipe === 'N' && (float) $d->diskon_nilai > 0) ? 'Rp ' . number_format((float) $d->diskon_nilai, 0, ',', '.') : ($d->diskon !== '' ? $d->diskon . '%' : ''); ?></td>
-            <td width="8%"><div align="right">&nbsp;<?php echo "Rp. " . nf($d->harga_net,0,",",".") ?></div></td>
+            <td width="8%"><div align="right">&nbsp;<?php echo rp_akt($d->harga_net) ?></div></td>
             <td width="4%"><div align="center">&nbsp;<?php echo $d->jumlah ?></div></td>
-            <td><div align="right"><?php echo "Rp. " .nf($d->total_harga,0,",",".") ?></div></td>
+            <td><div align="right"><?php echo rp_akt($d->total_harga) ?></div></td>
             <td><div align="center"><?php echo $d->remark ?></div></td>
           </tr>
           
@@ -392,13 +392,13 @@ font-family:Georgia, "Times New Roman", Times, serif;
             <td colspan="5" rowspan="5">&nbsp;</td>
             <td>Total</td>
             <td>&nbsp;</td>
-            <td align="right"><?php echo "Rp. " .nf($grand_total,0,",","."); ?></td>
+            <td align="right"><?php echo rp_akt($grand_total); ?></td>
             <td rowspan="5">&nbsp;</td>
           </tr>
           <tr>
             <td>PPN <?php echo $ppnnya; ?> %</td>
             <td>&nbsp;</td>
-            <td align="right"><?php echo "Rp. " .nf($ppn,0,",","."); ?></td>
+            <td align="right"><?php echo rp_akt($ppn); ?></td>
           </tr>
           <tr>
             <td>Voucher Sparepart</td>
@@ -408,12 +408,12 @@ font-family:Georgia, "Times New Roman", Times, serif;
           <tr>
             <td>Ongkos Kirim</td>
             <td>&nbsp;</td>
-            <td align="right"><?php echo "Rp. " .nf($k->bea_kirim,0,",","."); ?></td>
+            <td align="right"><?php echo rp_akt($k->bea_kirim); ?></td>
           </tr>
           <tr>
             <td>Grand Total</td>
             <td align="right">&nbsp;</td>
-            <td align="right"><?php echo "Rp. " .nf($grand_total + $ppn + $k->bea_kirim,0,",","."); ?></td>
+            <td align="right"><?php echo rp_akt($grand_total + $ppn + $k->bea_kirim); ?></td>
           </tr>
       </thead>
 

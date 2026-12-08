@@ -175,6 +175,17 @@ class Akuntansi
     public function tebak_kategori($kode)
     {
         $k = (string) $kode;
+        // format daftar akun TOP / Accurate (xx.xx.xx) - v15
+        if (strpos($k, '.') !== false) {
+            $mapTitik = array('10.01' => 'KAS_BANK', '10.02' => 'KAS_BANK', '10.03' => 'KAS_BANK', '10.04' => 'KAS_BANK', '10.05' => 'KAS_BANK', '10.06' => 'KAS_BANK',
+                '10.08' => 'PIUTANG', '10.09' => 'PERSEDIAAN', '10.' => 'ASET_LANCAR', '11.' => 'ASET_TETAP', '22.' => 'AKUM_SUSUT',
+                '40.01' => 'LIAB_PANJANG', '40.02' => 'HUTANG', '40.07' => 'HUTANG', '40.' => 'LIAB_PENDEK', '45.' => 'EKUITAS', '50.' => 'PENDAPATAN',
+                '60.' => 'HPP', '65.' => 'HPP', '70.26' => 'PENDAPATAN_LAIN', '70.27' => 'PENDAPATAN_LAIN', '70.28' => 'PENDAPATAN_LAIN',
+                '70.29' => 'PENDAPATAN_LAIN', '70.3' => 'PENDAPATAN_LAIN', '70.' => 'BEBAN');
+            foreach ($mapTitik as $pref => $kat) {
+                if (strpos($k, (string) $pref) === 0) return $kat;
+            }
+        }
         $map = array('111' => 'KAS_BANK', '112' => 'KAS_BANK', '114' => 'PIUTANG', '115' => 'PERSEDIAAN', '116' => 'PERSEDIAAN',
             '129' => 'AKUM_SUSUT', '211' => 'HUTANG', '532' => 'PENDAPATAN_LAIN', '531' => 'BEBAN_LAIN', '54' => 'PAJAK_PENGHASILAN', '51' => 'HPP', '52' => 'BEBAN',
             '11' => 'ASET_LANCAR', '12' => 'ASET_TETAP', '1' => 'ASET_LAIN', '21' => 'LIAB_PENDEK', '2' => 'LIAB_PANJANG',
@@ -242,6 +253,10 @@ class Akuntansi
                 if ($lama) $akun = $lama;
             }
             if ( ! $akun) { $this->error = 'Akun ' . (isset($l['kode_akun']) ? $l['kode_akun'] : '?') . ' tidak ditemukan.'; return false; }
+            if (isset($akun->is_active) && $akun->is_active === 'N' && ! $this->izinkan_akun_lama) {
+                $this->error = 'Akun ' . $akun->kode_akun . ' - ' . $akun->nama_akun . ' sudah nonaktif (akun lama). Ganti dengan akun dari daftar akun baru, atau periksa pengaturan akun bawaan.';
+                return false;
+            }
             $bersih[] = array('akun' => $akun, 'debit' => $d, 'kredit' => $k,
                 'keterangan' => isset($l['keterangan']) && $l['keterangan'] !== '' ? $l['keterangan'] : $keterangan);
             $td += $d; $tk += $k;

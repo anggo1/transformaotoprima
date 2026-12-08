@@ -1,0 +1,111 @@
+TOP ERP - Update v17: Perbaikan Gudang sesuai "Update cek sistem 6 Desember 2026"
+=================================================================================
+Lokal: file sudah langsung tersalin ke C:\xampp\htdocs\top. Tinggal jalankan database (langkah 1).
+Server: upload isi folder update_v17_gudang_keluhan (timpa), lalu jalankan database.
+
+1. DATABASE (phpMyAdmin, setelah Export/backup)
+   database/migrasi_v17_gudang_keluhan.sql   (aman dijalankan berulang)
+
+2. FILE YANG DIUPLOAD KE SERVER (timpa / baru)
+   application/libraries/Gudang.php                                   (baru)
+   application/controllers/GudangBantu.php                            (baru)
+   application/controllers/EstimasiPenawaran.php
+   application/controllers/PoMasuk.php
+   application/controllers/Part_keluar.php
+   application/controllers/PartKeluarPo.php
+   application/controllers/PartKeluarWo.php
+   application/models/Mod_estimasi_penawaran.php
+   application/models/Mod_po_masuk.php
+   application/models/warehouse/Mod_part_keluar.php
+   application/models/warehouse/Mod_part_keluar_po.php
+   application/models/warehouse/Mod_part_keluar_wo.php
+   application/views/warehouse/estimasi_penawaran.php
+   application/views/warehouse/detail_estimasi_penawaran.php
+   application/views/warehouse/detail_estimasi_penawaran_cache.php
+   application/views/warehouse/po_masuk.php
+   application/views/warehouse/detail_po_masuk.php
+   application/views/warehouse/part_keluar.php
+   application/views/warehouse/detail_part_keluar.php
+   application/views/warehouse/detail_part_keluar_cache.php
+   application/views/warehouse/part_keluar_po.php
+   application/views/warehouse/detail_part_keluar_po.php
+   application/views/warehouse/data_part_keluar_po.php
+   application/views/warehouse/part_keluar_wo.php
+   application/views/warehouse/data_pilih_penawaran.php               (baru)
+   application/views/warehouse/data_pilih_appointment.php             (baru, v17b)
+   application/views/warehouse/cetak_penawaran.php                    (baru, v17b)
+   application/views/warehouse/modals/modal_cetak_do.php              (baru)
+   application/views/warehouse/modals/modal_cetak_estimasi_penawaran.php
+   application/views/warehouse/modals/modal_cetak_estimasi_penawaran_internal.php
+   assets/foto/do/do_header.png, assets/foto/do/do_footer.png         (baru, dari DO_Desember_2026.xlsx)
+
+3. YANG BERUBAH (nomor = nomor keluhan)
+ 1,2 Penawaran harga
+   - Harga ditentukan server saat part ditambahkan:
+       READY (stok lokasi > 0) = DNP x (1 + margin %), maksimal Price List
+       INDENT (stok 0)         = Price List
+   - Margin diisi di halaman Estimasi Penawaran (kotak "Aturan harga jual"), per lokasi.
+     Default 0% -> WAJIB diisi dulu (contoh 15) oleh Admin / user yang punya hak Edit.
+   - Tabel detail: kolom Price List, DNP, Harga Jual (bisa diedit: klik, ketik, Enter), Discount, Net Price.
+     Part yang belum punya price list ditandai "isi harga".
+   - Diskon dihitung dari harga jual. Diskon / harga manual yang membuat Net Price di bawah DNP ditolak;
+     diskon otomatis (customer/group) yang tembus DNP ditandai merah.
+   - Kolom Remark terisi otomatis "READY n PCS" / "INDENT" (dicetak sebagai Ket. Stock), boleh diubah.
+   - Qty awal part baru = 1.
+ 8 Cetak penawaran: Sub Total, PPN x%, Ongkos Kirim, Grand Total (termasuk PPN).
+   Blok "Standard Checking / Valuable Item Missing" (khusus service) dihapus dari cetak penawaran part.
+ 4 PO Masuk: harga part mengikuti aturan yang sama, kolom Harga bisa diedit sesuai PO customer,
+   tombol "Ambil dari Penawaran" (part, qty & harga net disalin dari penawaran).
+   Daftar part memakai pencarian PO Masuk sendiri (sebelumnya meminjam daftar Barang Keluar).
+ 5 Lampiran PO untuk invoice: tetap PO customer dicetak manual (tidak ada perubahan program).
+ 3,7 Surat Jalan WO / PO / Non PO: satu format "DELIVERY ORDER" sesuai DO_Desember_2026.xlsx.
+   Bedanya hanya "Purchase Order No.":
+     WO     = jenis WO + no rangka (contoh WARRANTY MEC3007...), customer biasa = "WO <no>"; boleh diubah
+     PO     = No Order / PO customer
+     Non PO = nomor penawaran
+   Tanggal di SJ = tanggal keluar barang (bukan tanggal PO diinput).
+ 6,9 Nomor SJ: terisi otomatis DO/SP/TOP/yy/nnnn melanjutkan nomor terbesar tahun ini (WO+PO+Non PO
+   lokasi yang sama), BOLEH diubah manual, dicek tidak boleh dobel. Untuk menyambung nomor lama,
+   ketik manual sekali (mis. DO/SP/TOP/26/1375); berikutnya otomatis lanjut.
+ 9 Barang Keluar Non PO: tombol "Pilih Penawaran" (customer, alamat, part & qty langsung terisi),
+   field Delivery Via / Contact Person / Telp. Qty tersimpan otomatis tanpa tekan Enter.
+   Simpan tidak lagi "kadang bisa kadang tidak": validasi jelas (tanggal, tujuan, no SJ, qty, stok),
+   tombol dikunci saat menyimpan, pesan error tampil bila gagal, nomor transaksi unik per halaman
+   (dua user input bersamaan tidak tercampur).
+
+4. BUG LAIN YANG IKUT DIPERBAIKI
+   - Barang Keluar PO & WO sebelumnya MENJADIKAN STOK 0 untuk part yang dikeluarkan (angka stok tidak
+     terkirim dari form). Sekarang stok dikurangi langsung di database sejumlah qty keluar.
+     >> Cek stok part yang pernah dikeluarkan lewat menu PO / WO sebelum update ini (bisa jadi 0),
+        perbaiki lewat Stock Opname.
+   - Barang Keluar PO: qty keluar dulu diabaikan (selalu qty PO). Sekarang bisa kirim sebagian; sisa PO
+     tetap muncul di daftar dengan status "Sebagian terkirim".
+   - Keluar tidak bisa melebihi stok (ditolak dengan daftar part yang kurang).
+   - Nomor ID keluar WO (SBY-yymmnnnn) dulu salah hitung urutan; diperbaiki.
+   - Cetak WO dulu mengambil data dari tabel part masuk; sekarang dari data keluar WO.
+
+5. TAMBAHAN v17b (8 Des 2026, permintaan lanjutan)
+   - Cetak Estimasi Penawaran Sparepart memakai konsep & tampilan header/footer yang sama dengan dokumen
+     Service (kop logo + nama dealer, data customer, kotak referensi, tabel data kendaraan, footer
+     dari Setting Aplikasi). Dibuka di modal (iframe) dengan tombol Cetak & Tab baru, seperti di Service.
+   - Bagian bawah form mengikuti Form_Penawaran_Sparepart_Surabaya.xlsx: keterangan FS/INDENT DCVI,
+     Note, info pembayaran (BCA Kelapa Gading 065-8775777), legenda RS/FS/SGP/CBT/DICV/MBBRAS,
+     Description: Sub Total Spare Part / Oil / Labour / Cost Travel, kanan: Total, PPN, POTONGAN DP,
+     Ongkos Kirim, Grand Total (= Total + PPN - DP + Ongkos Kirim), "Best Regard," + nama pembuat,
+     "(Nama dan tanda tangan)" customer.
+     Sub Total Oil = part yang nama/kategorinya mengandung OIL/OLI/GREASE. Labour & Cost Travel '-'
+     (penawaran gudang tidak memuat jasa).
+   - Use On: penawaran bisa diikat ke Service Appointment / WO (tombol Pilih di form). Data kendaraan
+     (No Reg, VIN, tipe, tgl terima, km, no mesin, SA, service terakhir, tgl registrasi) terisi
+     otomatis dan saat cetak diambil dari appointment tersebut.
+   - Field baru Potongan DP di form penawaran.
+   - Database: bagian 6 di migrasi_v17_gudang_keluhan.sql (kolom use_on, potongan_dp).
+     Bila v17 sudah dijalankan, jalankan ulang file yang sama (aman berulang).
+   - (v17c) Cetak penawaran disamakan dengan cetakan Part Request After Sales: kotak kendaraan dengan
+     Deadline / time, lalu baris Use on (WO · no polisi · tipe) | Part request / mekanik | Customer
+     complaint, diambil dari Service Appointment yang diikat. Kop menampilkan "No. ... · WO ...".
+   - (v17d) Tabel detail penawaran: kolom "Harga Jual" diganti "Diskon DCVI" (= (Price List - DNP) /
+     Price List, hanya tampil) dan kolom "Discount" diganti "Margin" (% di atas DNP, bisa diubah:
+     klik, ketik persen, Enter -> Net Price = DNP x (1 + margin)). Net Price bisa diubah langsung
+     (untuk part tanpa DNP / price list). Harga yang diubah manual tidak ditimpa tombol "Terapkan
+     diskon". Margin minus / Net Price di bawah DNP ditolak.

@@ -59,7 +59,7 @@ $L = Mod_lapgudang::$LOKASI;
                 </tbody></table></div>
         </div>
         <div class="card"><div class="card-body small">
-            <b>Rekomendasi:</b> untuk perubahan harga tahunan dari principal, unduh <i>Seluruh master barang</i>, perbarui kolom <code>price_list</code>/<code>diskon</code>, lalu impor dengan mode <b>Hanya perbarui harga</b>. Setiap perubahan tercatat di log harga dan terlihat di laporan <a href="<?php echo site_url('HargaRata'); ?>">Harga Rata-rata & Riwayat Harga</a>. Untuk koreksi stok barang lama gunakan <a href="<?php echo site_url('OpnameStok'); ?>">Stock Opname</a>, bukan impor.
+            <b>Rekomendasi:</b> untuk perubahan harga tahunan dari principal, unduh <i>Seluruh master barang</i>, perbarui kolom <code>price_list</code>/<code>diskon</code> (Reguler)/<code>disc_vor</code>/<code>disc_cour</code>, lalu impor dengan mode <b>Hanya perbarui harga</b>. Setiap perubahan tercatat di log harga dan terlihat di laporan <a href="<?php echo site_url('HargaRata'); ?>">Harga Rata-rata & Riwayat Harga</a>. Untuk koreksi stok barang lama gunakan <a href="<?php echo site_url('OpnameStok'); ?>">Stock Opname</a>, bukan impor.
         </div></div>
     </div>
 </div>
@@ -89,7 +89,7 @@ $L = Mod_lapgudang::$LOKASI;
 <div class="card">
     <div class="table-responsive" style="max-height:65vh">
     <table class="table table-sm table-hover mb-0">
-        <thead class="thead-sticky"><tr><th>Baris</th><th>Status</th><th>No. part</th><th>Nama barang</th><th>Rak</th><th class="num">Price list</th><th class="num">Disk %</th><th class="num">Harga net</th><th class="num">Stok awal</th><th>Perubahan / catatan</th></tr></thead>
+        <thead class="thead-sticky"><tr><th>Baris</th><th>Status</th><th>No. part</th><th>Nama barang</th><th>Rak</th><th class="num">Price list</th><th class="num">Disk Reg %</th><?php if (isset(Mod_impor::$KOLOM['disc_vor'])) { ?><th class="num">VOR %</th><th class="num">Courier %</th><?php } ?><th class="num">Harga net</th><th class="num">Stok awal</th><th>Perubahan / catatan</th></tr></thead>
         <tbody>
         <?php $n = 0; foreach ($A['rows'] as $r) { if ($tampil !== '' && $r['status'] !== $tampil) continue; if (++$n > 1500) break; $v = $r['v']; $U = $r['ubah']; ?>
             <tr>
@@ -100,6 +100,7 @@ $L = Mod_lapgudang::$LOKASI;
                 <td class="<?php echo isset($U['lok_rak']) ? 'imp-ubah' : ''; ?>"><?php echo html_escape((string) ($v['lok_rak'] ?? '')); ?></td>
                 <td class="num <?php echo isset($U['price_list']) ? 'imp-ubah' : ''; ?>"><?php echo $v['price_list'] === null ? '' : nf($v['price_list']); ?></td>
                 <td class="num <?php echo isset($U['diskon']) ? 'imp-ubah' : ''; ?>"><?php echo $v['diskon'] === null ? '' : nf($v['diskon'], 1); ?></td>
+                <?php if (isset(Mod_impor::$KOLOM['disc_vor'])) foreach (array('disc_vor', 'disc_cour') as $dk) { ?><td class="num <?php echo isset($U[$dk]) ? 'imp-ubah' : ''; ?>"><?php echo ! isset($v[$dk]) || $v[$dk] === null ? '' : nf($v[$dk], 1); ?></td><?php } ?>
                 <td class="num <?php echo isset($U['hrg_net']) ? 'imp-ubah' : ''; ?>"><?php echo $v['hrg_net'] === null ? '' : nf($v['hrg_net']); ?></td>
                 <td class="num"><?php echo $v['stok_awal'] === null ? '' : nf_qty($v['stok_awal']); ?></td>
                 <td class="small">

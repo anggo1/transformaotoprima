@@ -40,6 +40,8 @@ class PartRequest extends MY_Controller
             $data1[] = $row1;
 
             $list = $this->Mod_part_request->get_datatables();
+            // v28: status persetujuan Foreman per WO
+            $fm = $this->foreman_status(array_map(function ($x) { return $x->wo_no; }, $list));
             $data = array();
             $no = $_POST['start'];
             foreach ($list as $p) {
@@ -68,6 +70,8 @@ class PartRequest extends MY_Controller
                   $print='                    
                     <button class="btn btn-xs btn-info cetak-part-request" title="Edit" data-id="'.$p->wo_no.'|'.$p->customer.'"><i class="fa fa-print"></i> Print
                   </button>';
+                $st = $fm[$p->wo_no] ?? null;
+                if ($st && $st['oleh'] !== '') $print .= ' <span class="badge badge-light border" title="Foreman"><i class="fas fa-user-tie mr-1"></i>' . html_escape($st['oleh']) . '</span>';
                 $akses_system= ($p->part_request=='N') ? $process : $print.$edit;
                 $row[] = $akses_system;
                 $data[] = $row;
@@ -218,4 +222,23 @@ class PartRequest extends MY_Controller
         $kat = explode('|', trim((string) $this->input->post('id')));
         echo show_my_print('service/modals/modal_cetak_dokumen', 'cetak-part-request', array('jenis' => 'partrequest', 'wo' => $kat[0], 'judul' => 'Part Request'), ' modal-xl');
     }
+
+    /* ================= v29: nama Foreman (diisi manual saat proses part request) ================= */
+    private function kolom_foreman()
+    {
+        if ( ! $this->db->field_exists('foreman_oleh', 'tbl_after_sales_part_request')) {
+            $this->db->query("ALTER TABLE tbl_after_sales_part_request ADD COLUMN foreman_oleh varchar(50) NOT NULL DEFAULT '', ADD COLUMN foreman_pada datetime NULL DEFAULT NULL");
+        }
+    }
+
+    private function foreman_status(array $wo)
+    {
+        $o = array();
+        if ( ! $wo) return $o;
+        $this->kolom_foreman();
+        foreach ($this->db->select("wo_no, COUNT(*) n, SUM(foreman_oleh <> '') ok, MAX(foreman_oleh) oleh, MAX(foreman_pada) pada", false)->where_in('wo_no', $wo)->group_by('wo_no')->get('tbl_after_sales_part_request')->result() as $r)
+            $o[$r->wo_no] = array('n' => (int) $r->n, 'ok' => (int) $r->ok >= (int) $r->n, 'oleh' => $r->oleh, 'pada' => $r->pada ? date('d/m/Y H:i', strtotime($r->pada)) : '');
+        return $o;
+    }
+
 }

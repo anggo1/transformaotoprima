@@ -543,8 +543,12 @@ class Mod_acctrx extends CI_Model
         if ($a->akumulasi > 0) $jl[] = array('kode_akun' => $a->akun_akumulasi, 'debit' => $a->akumulasi);
         if ($nilaiJual > 0) $jl[] = array('kode_akun' => $akunKas, 'debit' => $nilaiJual);
         $jl[] = array('kode_akun' => $a->akun_aset, 'kredit' => $a->harga_perolehan);
-        if ($lr > 0) $jl[] = array('kode_akun' => $this->akuntansi->setting('akun_laba_pelepasan_aset', '532'), 'kredit' => $lr);
-        if ($lr < 0) $jl[] = array('kode_akun' => $this->akuntansi->setting('akun_rugi_pelepasan_aset', '531'), 'debit' => -$lr);
+        $akLaba = $this->akuntansi->setting('akun_laba_pelepasan_aset', '70.31.00');
+        $akRugi = $this->akuntansi->setting('akun_rugi_pelepasan_aset', '');
+        if ($lr > 0 && ! $this->akuntansi->akun($akLaba)) return $this->gagal('Akun laba pelepasan aset belum diatur (Accounting > Kelompok Akun & Akun Pemasok > Akun bawaan).');
+        if ($lr < 0 && ! $this->akuntansi->akun($akRugi)) return $this->gagal('Akun rugi pelepasan aset belum diatur (Accounting > Kelompok Akun & Akun Pemasok > Akun bawaan).');
+        if ($lr > 0) $jl[] = array('kode_akun' => $akLaba, 'kredit' => $lr);
+        if ($lr < 0) $jl[] = array('kode_akun' => $akRugi, 'debit' => -$lr);
         $this->db->trans_begin();
         $ref = $this->akuntansi->posting('LA', $tgl, ($status === 'DIJUAL' ? 'Penjualan' : 'Penghapusan') . ' aset ' . $a->kode_aset . ' ' . $a->nama_aset, $jl, $a->id, $a->kode_aset);
         if ( ! $ref) return $this->gagal($this->akuntansi->error);

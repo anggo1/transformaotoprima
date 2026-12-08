@@ -1,0 +1,17 @@
+TOP ERP - Update v29: Foreman diisi manual saat proses Part Request (tanpa persetujuan)
+=====================================================================================
+Tidak ada perubahan database baru (kolom foreman_oleh sudah dibuat oleh migrasi v28; bila belum, dibuat otomatis).
+
+UPLOAD (timpa):
+  application/controllers/PartRequest.php
+  application/models/service/Mod_part_request.php
+  application/views/service/part_request.php
+  application/views/service/modals/modal_tambah_part_request.php
+  application/views/service/report_service/cetak_dokumen.php
+
+PERUBAHAN
+  - Form proses Part Request: kolom baru "Foreman" (ketik langsung atau pilih dari data karyawan lewat tombol cari),
+    di samping NIK & Nama mekanik / petugas pengambil.
+  - Tombol "Setujui (Foreman)" dari v28 dihapus; tidak ada persetujuan.
+  - Cetak Part Request: kolom tanda tangan Foreman berisi nama yang diinput (kosong = garis titik-titik).
+  - Daftar Part Request menampilkan nama Foreman di samping tombol Print.

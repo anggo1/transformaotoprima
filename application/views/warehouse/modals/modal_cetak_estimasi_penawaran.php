@@ -280,7 +280,7 @@ font-family:Georgia, "Times New Roman", Times, serif;
           <th width="8%">Price</th>
           <th width="4%"><div align="center">Pcs</div></th>
           <th width="7%"><div align="center">Amount</div></th>
-          <th width="14%"><div align="center">Remarks</div></th>
+          <th width="14%"><div align="center">Ket. Stock</div></th>
         </tr>
         <?php
         $no = 0;
@@ -300,9 +300,9 @@ font-family:Georgia, "Times New Roman", Times, serif;
             <td><div align="center"><?php echo $no ?></div></td>
             <td><div align="center">&nbsp;<?php echo $d->no_part ?></div></td>
             <td width="53%"><div align="center"><?php echo $d->nama_part ?></div></td>
-            <td width="8%"><div align="right">&nbsp;<?php echo "Rp. " .nf($d->harga_net,0,",",".") ?></div></td>
+            <td width="8%"><div align="right">&nbsp;<?php echo rp_akt($d->harga_net) ?></div></td>
             <td width="4%"><div align="center">&nbsp;<?php echo nf($d->jumlah) ?></div></td>
-            <td><div align="right"><?php echo "Rp. " .nf($d->total_harga,0,",",".") ?></div></td>
+            <td><div align="right"><?php echo rp_akt($d->total_harga) ?></div></td>
             <td><div align="center"><?php echo $d->remark ?></div></td>
           </tr>
           
@@ -368,86 +368,35 @@ font-family:Georgia, "Times New Roman", Times, serif;
       </thead>
 
   </table>
-<table width="100%" cellpadding="1" cellspacing="0" class="data1"
-                        style="border-left:0px solid #000; border-bottom:2px solid #000;border-right:0px solid #000;">
-                        <thead>
-                        <tbody>
-                            <tr>
-                                <td colspan="2">&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                            </tr>
-                            <tr>
-                                <td height="30" colspan="3"
-                                    style="border-left:0px solid #000; border-bottom:2px solid #000;border-right:0px solid #000;">
-                                    Standard Checking</td>
-                                <td width="3%">&nbsp;</td>
-                                <td colspan="2"
-                                    style="border-left:0px solid #000; border-bottom:2px solid #000;border-right:0px solid #000;">
-                                    Valuable Item Missing</td>
-                            </tr>
-                            <tr>
-                                <td width="38%">X : Stone chipping</td>
-                                <td width="14%">Lekage</td>
-                                <td width="5%">
-                                    <input type="hidden" id="leakage" name="leakage" value="N">
-                                    <input type="checkbox" id="leakage" name="leakage" value="Y"></td>
-                                <td width="3%">&nbsp;</td>
-                                <td width="30%">First Air Kit</td>
-                                <td><input type="hidden" id="fak" name="fak" value="N">
-                                    <input type="checkbox" id="fak" name="fak" value="Y"></td>
-                            </tr>
-                            <tr>
-                                <td>O : Dent</td>
-                                <td>Abnormal Noise</td>
-                                <td>
-                                    <input type="hidden" id="abnormal_noise" name="abnormal_noise" value="N">
-                                    <input type="checkbox" id="abnormal_noise" name="abnormal_noise" value="Y"></td>
-                                <td>&nbsp;</td>
-                                <td>Spare Kit</td>
-                                <td><input type="hidden" id="spare_kit" name="spare_kit" value="N">
-                                    <input type="checkbox" id="spare_kit" name="spare_kit" value="Y"></td>
-                            </tr>
-                            <tr>
-                                <td>&and; : Scrathes</td>
-                                <td>Error Code/ Indicator</td>
-                                <td><input type="hidden" id="error_code" name="error_code" value="N">
-                                    <input type="checkbox" id="error_code" name="error_code" value="Y"></td>
-                                <td>&nbsp;</td>
-                                <td>STNK</td>
-                                <td><input type="hidden" id="stnk" name="stnk" value="N">
-                                    <input type="checkbox" id="stnk" name="stnk" value="Y"></td>
-                            </tr>
-                            <tr>
-                                <td>&nbsp;</td>
-                                <td>Brake,Clutch &amp; Tire 10 Minutes Cyle Check</td>
-                                <td><input type="hidden" id="brake" name="brake" value="N">
-                                    <input type="checkbox" id="brake" name="brake" value="Y"></td>
-                                <td>&nbsp;</td>
-                                <td>Operational Manual</td>
-                                <td width="10%"><input type="hidden" id="manual" name="manual" value="N">
-                                    <input type="checkbox" id="manual" name="manual" value="Y"></td>
-                            </tr>
-                            <tr>
-                                <td>&nbsp;</td>
-                                <td>Vehicle Tool Kit</td>
-                                <td><input type="hidden" id="vtk" name="vtk" value="N">
-                                    <input type="checkbox" id="vtk" name="vtk" value="Y"></td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                            </tr>
-                            <tr>
-                                <td height="21">&nbsp;</td>
-                                <td height="21">&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                                <td>&nbsp;</td>
-                            </tr>
-                    </table>
+<?php
+  $sub_total = 0;
+  foreach ($detailPo as $d) $sub_total += (float) $d->total_harga;
+  $ppn_persen = (float) str_replace(',', '.', (string) $k->ppn);
+  $nilai_ppn = round($sub_total * $ppn_persen / 100);
+  $bea = (float) str_replace(array('.', ','), '', (string) $k->bea_kirim);
+  $grand = $sub_total + $nilai_ppn + $bea;
+?>
+<table width="100%" border="0" cellpadding="3" cellspacing="0" style="font-size:14px; margin-top:6px">
+  <tr>
+    <td width="55%" rowspan="4" valign="top" style="font-size:12px">
+      <?php if ($ppn_persen > 0): ?>Harga di atas belum termasuk PPN; total akhir sudah termasuk PPN <?php echo rtrim(rtrim(number_format($ppn_persen, 2, ',', '.'), '0'), ','); ?>%.<?php endif; ?>
+    </td>
+    <td width="25%" style="border-bottom:1px solid #000">Sub Total</td>
+    <td width="20%" align="right" style="border-bottom:1px solid #000"><?php echo rp_akt($sub_total); ?></td>
+  </tr>
+  <tr>
+    <td style="border-bottom:1px solid #000">PPN <?php echo $ppn_persen > 0 ? rtrim(rtrim(number_format($ppn_persen, 2, ',', '.'), '0'), ',') . '%' : ''; ?></td>
+    <td align="right" style="border-bottom:1px solid #000"><?php echo rp_akt($nilai_ppn); ?></td>
+  </tr>
+  <tr>
+    <td style="border-bottom:1px solid #000">Ongkos Kirim</td>
+    <td align="right" style="border-bottom:1px solid #000"><?php echo rp_akt($bea); ?></td>
+  </tr>
+  <tr>
+    <td style="border-bottom:2px solid #000; font-weight:bold">Grand Total (termasuk PPN)</td>
+    <td align="right" style="border-bottom:2px solid #000; font-weight:bold"><?php echo rp_akt($grand); ?></td>
+  </tr>
+</table>
 <table width="100%" padding="5" border="0" cellpadding="5" cellspacing="0">
         <tr>
           <td colspan="4">&nbsp;</td>

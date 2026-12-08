@@ -25,7 +25,9 @@ class Mod_impor extends CI_Model
         'std_pakai'   => array('Std. pakai', false, '', 9),
         'lok_rak'     => array('Rak (lokasi simpan)', false, 'D01-CA13', 12),
         'price_list'  => array('Price list', false, 710200, 13),
-        'diskon'      => array('Diskon %', false, 40, 9),
+        'diskon'      => array('Diskon Reguler %', false, 40, 9),
+        'disc_vor'    => array('Diskon VOR %', false, 30, 9),
+        'disc_cour'   => array('Diskon Courier %', false, 35, 10),
         'hrg_net'     => array('Harga net', false, 426120, 13),
         'stok_awal'   => array('Stok awal (barang baru)', false, 0, 12),
     );
@@ -44,12 +46,24 @@ class Mod_impor extends CI_Model
         'std_pakai' => array('stdpakai', 'standarpakai'),
         'lok_rak' => array('lokrak', 'rak', 'lokasirak', 'raklokasisimpan', 'bin', 'lokasisimpan'),
         'price_list' => array('pricelist', 'hargalist', 'hargajual', 'pl', 'harga'),
-        'diskon' => array('diskon', 'disc', 'discount', 'diskonpersen'),
+        'diskon' => array('diskon', 'disc', 'discount', 'diskonpersen', 'diskonreguler', 'discreg', 'reguler', 'regular', 'diskonregulerpersen'),
+        'disc_vor' => array('discvor', 'diskonvor', 'vor', 'vordiscount', 'diskonvorpersen'),
+        'disc_cour' => array('disccour', 'disccourier', 'diskoncourier', 'diskonkurir', 'courier', 'kurir', 'courierdiscount', 'diskoncourierpersen'),
         'hrg_net' => array('hrgnet', 'harganet', 'net', 'netprice', 'hargabeli'),
         'stok_awal' => array('stokawal', 'stokawalbarangbaru', 'stok', 'qty', 'saldoawal', 'jumlah'),
     );
 
     public static $MODE = array('SEMUA' => 'Tambah barang baru & perbarui yang sudah ada', 'TAMBAH' => 'Hanya tambah barang baru (yang sudah ada dilewati)', 'HARGA' => 'Hanya perbarui harga barang yang sudah ada');
+
+    /** kolom diskon VOR / Courier hanya dipakai bila migrasi v20 sudah dijalankan */
+    public function __construct()
+    {
+        parent::__construct();
+        if ( ! $this->db->field_exists('disc_vor_sby', 'tbl_wh_barang')) unset(self::$KOLOM['disc_vor'], self::$KOLOM['disc_cour'], self::$ALIAS['disc_vor'], self::$ALIAS['disc_cour']);
+    }
+    private static function vc() { return isset(self::$KOLOM['disc_vor']); }
+    /** persen untuk disimpan: 37.5 -> "37.5", 40 -> "40" */
+    private static function pct($v) { return rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'); }
 
     private static function norm($s) { return preg_replace('/[^a-z0-9]/', '', strtolower(trim((string) $s))); }
     private static function angka($v)
@@ -74,7 +88,9 @@ class Mod_impor extends CI_Model
         foreach ($this->db->order_by('no_part')->get('tbl_wh_barang')->result() as $b) {
             $rows[] = array(trim($b->no_part), trim($b->nama_part), $b->nama_part_e, $b->satuan, $b->kategori, $b->kelompok, $b->type, $b->kode_sup,
                 $b->stok_min === '' ? '' : (float) $b->stok_min, $b->std_pakai, $b->{'lok_' . $lok}, (float) $b->{'price_list_' . $lok},
-                $b->{'discount_' . $lok} === '' ? '' : (float) str_replace(',', '.', rtrim($b->{'discount_' . $lok}, ',')), (float) $b->{'hrg_net_' . $lok}, '');
+                $b->{'discount_' . $lok} === '' ? '' : (float) str_replace(',', '.', rtrim($b->{'discount_' . $lok}, ',')));
+            if (self::vc()) { $rows[count($rows) - 1][] = (float) $b->{'disc_vor_' . $lok} ?: ''; $rows[count($rows) - 1][] = (float) $b->{'disc_cour_' . $lok} ?: ''; }
+            $rows[count($rows) - 1][] = (float) $b->{'hrg_net_' . $lok}; $rows[count($rows) - 1][] = '';
         }
         return $rows;
     }
@@ -97,7 +113,8 @@ class Mod_impor extends CI_Model
         if ( ! isset($peta['no_part'])) { $this->error = 'Kolom "no_part" tidak ditemukan pada baris judul. Gunakan template yang disediakan.'; return false; }
 
         $ada = array();
-        foreach ($this->db->select('id_part, no_part, nama_part, nama_part_e, satuan, kategori, kelompok, type, kode_sup, stok_min, std_pakai, lok_' . $lok . ' AS lok_rak, price_list_' . $lok . ' AS price_list, discount_' . $lok . ' AS diskon, hrg_net_' . $lok . ' AS hrg_net', false)->get('tbl_wh_barang')->result() as $b) $ada[trim($b->no_part)] = $b;
+        foreach ($this->db->select('id_part, no_part, nama_part, nama_part_e, satuan, kategori, kelompok, type, kode_sup, stok_min, std_pakai, lok_' . $lok . ' AS lok_rak, price_list_' . $lok . ' AS price_list, discount_' . $lok . ' AS diskon, hrg_net_' . $lok . ' AS hrg_net'
+            . (self::vc() ? ', disc_vor_' . $lok . ' AS disc_vor, disc_cour_' . $lok . ' AS disc_cour' : ''), false)->get('tbl_wh_barang')->result() as $b) $ada[trim($b->no_part)] = $b;
         $kat = array(); foreach ($this->db->get('tbl_wh_kategori')->result() as $k) { $kat[strtolower(trim($k->kode_kategori))] = $k->kode_kategori; $kat[strtolower(trim($k->kategori))] = $k->kode_kategori; }
 
         $out = array(); $lihat = array(); $R = array('BARU' => 0, 'UPDATE' => 0, 'SAMA' => 0, 'ERROR' => 0);
@@ -110,12 +127,15 @@ class Mod_impor extends CI_Model
             elseif (mb_strlen($no) > 50) $err[] = 'No. part > 50 karakter';
             if (isset($lihat[$no]) && $no !== '') $err[] = 'No. part ganda di file (baris ' . $lihat[$no] . ')';
             $lihat[$no] = $i + $baris_judul + 2;
-            foreach (array('stok_min', 'price_list', 'diskon', 'hrg_net', 'stok_awal') as $k) {
+            foreach (array('stok_min', 'price_list', 'diskon', 'disc_vor', 'disc_cour', 'hrg_net', 'stok_awal') as $k) {
+                if ( ! isset(self::$KOLOM[$k])) continue;
                 if ( ! isset($v[$k]) || $v[$k] === '') { $v[$k] = null; continue; }
                 $n = self::angka($v[$k]);
                 if ($n === false) { $err[] = self::$KOLOM[$k][0] . ' bukan angka'; $v[$k] = null; } else $v[$k] = $n;
             }
-            if ($v['diskon'] !== null && ($v['diskon'] < 0 || $v['diskon'] > 100)) $err[] = 'Diskon harus 0–100';
+            foreach (array('diskon', 'disc_vor', 'disc_cour') as $k)
+                if (isset($v[$k]) && $v[$k] !== null && ($v[$k] < 0 || $v[$k] > 100)) $err[] = self::$KOLOM[$k][0] . ' harus 0–100';
+            if ( ! array_key_exists('diskon', $v)) $v['diskon'] = null;
             if ($v['price_list'] !== null && $v['price_list'] < 0) $err[] = 'Price list negatif';
             if ($v['hrg_net'] === null && $v['price_list'] !== null) {
                 $v['hrg_net'] = round($v['price_list'] * (1 - (float) $v['diskon'] / 100)); $info[] = 'harga net dihitung dari price list − diskon';
@@ -129,11 +149,11 @@ class Mod_impor extends CI_Model
             if ($lama) {
                 if ($mode === 'TAMBAH') { $st = 'SAMA'; $info[] = 'sudah terdaftar — dilewati (mode tambah saja)'; }
                 else {
-                    $kolom = $mode === 'HARGA' ? array('price_list', 'diskon', 'hrg_net') : array_diff(array_keys(self::$KOLOM), array('no_part', 'stok_awal'));
+                    $kolom = $mode === 'HARGA' ? array_values(array_intersect(array('price_list', 'diskon', 'disc_vor', 'disc_cour', 'hrg_net'), array_keys(self::$KOLOM))) : array_diff(array_keys(self::$KOLOM), array('no_part', 'stok_awal'));
                     foreach ($kolom as $k) {
                         if ( ! array_key_exists($k, $v) || $v[$k] === null || $v[$k] === '') continue;
                         $a = $lama->$k; $b = $v[$k];
-                        $beda = in_array($k, array('price_list', 'diskon', 'hrg_net', 'stok_min'), true) ? abs((float) str_replace(',', '.', rtrim((string) $a, ',')) - (float) $b) > 0.004 : trim((string) $a) !== trim((string) $b);
+                        $beda = in_array($k, array('price_list', 'diskon', 'disc_vor', 'disc_cour', 'hrg_net', 'stok_min'), true) ? abs((float) str_replace(',', '.', rtrim((string) $a, ',')) - (float) $b) > 0.004 : trim((string) $a) !== trim((string) $b);
                         if ($beda) $ubah[$k] = array($a, $b);
                     }
                     $st = $ubah ? 'UPDATE' : 'SAMA';
@@ -193,9 +213,10 @@ class Mod_impor extends CI_Model
                     'satuan' => $pot(isset($v['satuan']) ? $v['satuan'] : '', 25), 'kelompok' => $pot(isset($v['kelompok']) ? $v['kelompok'] : '', 25), 'type' => $pot(isset($v['type']) ? $v['type'] : '', 25),
                     'stok_min' => $v['stok_min'] === null ? '' : (string) (0 + $v['stok_min']), 'harga_forcase' => 0, 'kode_sup' => $pot(isset($v['kode_sup']) ? $v['kode_sup'] : '', 50),
                     'kategori' => $pot(isset($v['kategori']) && $v['kategori'] !== '' ? $v['kategori'] : 'SPAREPART', 25), 'std_pakai' => $pot(isset($v['std_pakai']) ? $v['std_pakai'] : '', 5));
-                foreach (array('jkt', 'cbt', 'sby') as $l) { $row['hrg_net_' . $l] = 0; $row['price_list_' . $l] = 0; $row['discount_' . $l] = ''; $row['stok_' . $l] = 0; $row['lok_' . $l] = ''; }
+                foreach (array('jkt', 'cbt', 'sby') as $l) { $row['hrg_net_' . $l] = 0; $row['price_list_' . $l] = 0; $row['discount_' . $l] = ''; $row['stok_' . $l] = 0; $row['lok_' . $l] = ''; if (self::vc()) { $row['disc_vor_' . $l] = 0; $row['disc_cour_' . $l] = 0; } }
+                if (self::vc()) { $row['disc_vor_' . $lok] = (float) ($v['disc_vor'] ?? 0); $row['disc_cour_' . $lok] = (float) ($v['disc_cour'] ?? 0); }
                 $row['hrg_net_' . $lok] = round((float) $v['hrg_net']); $row['price_list_' . $lok] = round((float) $v['price_list']);
-                $row['discount_' . $lok] = $v['diskon'] === null ? '' : substr((string) (0 + $v['diskon']), 0, 3); $row['lok_' . $lok] = $pot(isset($v['lok_rak']) ? $v['lok_rak'] : '', 25);
+                $row['discount_' . $lok] = $v['diskon'] === null ? '' : self::pct($v['diskon']); $row['lok_' . $lok] = $pot(isset($v['lok_rak']) ? $v['lok_rak'] : '', 25);
                 $this->db->insert('tbl_wh_barang', $row);
                 $n['baru']++;
                 if ($v['stok_awal'] !== null && $v['stok_awal'] != 0) {
@@ -204,11 +225,12 @@ class Mod_impor extends CI_Model
                 }
             } elseif ($r['status'] === 'UPDATE') {
                 $u = array(); $U = $r['ubah'];
-                $map = array('lok_rak' => 'lok_' . $lok, 'price_list' => 'price_list_' . $lok, 'diskon' => 'discount_' . $lok, 'hrg_net' => 'hrg_net_' . $lok);
+                $map = array('lok_rak' => 'lok_' . $lok, 'price_list' => 'price_list_' . $lok, 'diskon' => 'discount_' . $lok, 'hrg_net' => 'hrg_net_' . $lok, 'disc_vor' => 'disc_vor_' . $lok, 'disc_cour' => 'disc_cour_' . $lok);
                 $len = array('nama_part' => 100, 'nama_part_e' => 100, 'satuan' => 25, 'kategori' => 25, 'kelompok' => 25, 'type' => 25, 'kode_sup' => 50, 'std_pakai' => 5, 'lok_rak' => 25);
                 foreach ($U as $k => $x) {
                     $kol = isset($map[$k]) ? $map[$k] : $k; $b = $x[1];
-                    if ($k === 'diskon') $b = substr((string) (0 + $b), 0, 3);
+                    if ($k === 'diskon') $b = self::pct($b);
+                    elseif (in_array($k, array('disc_vor', 'disc_cour'), true)) $b = (float) $b;
                     elseif (in_array($k, array('price_list', 'hrg_net'), true)) $b = round((float) $b);
                     elseif ($k === 'stok_min') $b = (string) (0 + $b);
                     elseif (isset($len[$k])) $b = $pot($b, $len[$k]);
@@ -222,7 +244,7 @@ class Mod_impor extends CI_Model
                     $this->db->insert('tbl_wh_log_harga', array('id_part' => (string) $r['id_part'], 'no_part' => $pot($v['no_part'], 25),
                         'hrg_net_lama' => isset($U['hrg_net']) ? round((float) $U['hrg_net'][0]) : $lamaB->n, 'hrg_net' => $lamaB->n,
                         'hrg_price_list_lama' => isset($U['price_list']) ? round((float) $U['price_list'][0]) : $lamaB->p, 'hrg_price_list' => $lamaB->p,
-                        'diskon' => $v['diskon'] === null ? '' : substr((string) (0 + $v['diskon']), 0, 5), 'ppn' => '', 'lokasi' => $namaLok, 'tgl_update' => $hari, 'user' => mb_substr($user, 0, 25)));
+                        'diskon' => $v['diskon'] === null ? '' : substr(self::pct($v['diskon']), 0, 5), 'ppn' => '', 'lokasi' => $namaLok, 'tgl_update' => $hari, 'user' => mb_substr($user, 0, 25)));
                     $n['harga']++;
                 }
             }

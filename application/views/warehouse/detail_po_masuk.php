@@ -50,7 +50,10 @@
                     <td><?php echo $s->nama_part; ?></td>
                     <td><?php echo $s->stok_akhir; ?></td>
                     <td><?php echo $s->satuan; ?></td>
-                    <td><?php echo nf($s->harga); ?></td>
+                    <td class="text-right" title="Klik untuk ubah harga, Enter untuk simpan"
+                    onclick="this.contentEditable=true; this.className='inEdit text-right';"
+                    onblur="this.contentEditable=false;"
+                    onkeypress="saveHarga(event,'<?php echo $s->id_po_masuk; ?>','<?php echo $s->id_detail; ?>',$(this).text())"><?php echo (float) $s->harga > 0 ? nf($s->harga) : 'isi harga'; ?></td>
                     <td title="Double click Untuk Edit Dan Tekan Enter untuk Simpan" 
                     onclick="this.contentEditable=true; this.className='inEdit';"
                     onblur="this.contentEditable=false; this.className='inEdit';" 
@@ -104,6 +107,15 @@
                 }
               });
         }  
+        }
+        function saveHarga(e, idpo, id, harga) {
+          if (e.keyCode === 13) {
+            e.preventDefault();
+            $.post("<?php echo base_url('PoMasuk/updateHarga')?>", { id: id, harga: harga }, function (o) {
+              if (o && o.status === false) Swal.fire({ icon: 'error', title: o.pesan });
+              tampilDetail(idpo);
+            }, 'json');
+          }
         }
         function saveRemark(e,idpo,id,remark) {
           if(e.keyCode === 13){

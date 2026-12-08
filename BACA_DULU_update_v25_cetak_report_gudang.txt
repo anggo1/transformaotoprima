@@ -1,0 +1,15 @@
+TOP ERP - Update v25: cetak Warehouse Report memakai kop & logo seperti dokumen After Sales
+==========================================================================================
+Tidak ada perubahan database. Syarat: v18 sudah terpasang.
+
+FILE YANG DIUPLOAD KE SERVER (timpa)
+  application/views/warehouse/report_wh/lapwh.php
+
+YANG BERUBAH
+  Tombol "Cetak" di semua Warehouse Report (List PO, PO Masuk, Part Order, Penawaran, Penerimaan,
+  Pengeluaran, Return, Dokumen & Cetak Ulang) sekarang membuka halaman cetak A4 landscape dengan:
+  - kop sama seperti dokumen After Sales: logo bintang Mercedes-Benz di tengah atas, judul report
+    di kiri, nama & status dealer (Truck / Bus merah) di kanan, sesuai lokasi user;
+  - keterangan filter (periode, gudang, status, customer/supplier, kata cari);
+  - kartu ringkasan, tabel Daftar atau Rekap yang sedang dibuka (semua baris, tanpa kolom tombol);
+  - tanda tangan Dibuat oleh / Mengetahui dan footer dealer (Setting Aplikasi).

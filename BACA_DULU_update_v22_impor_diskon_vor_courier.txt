@@ -1,0 +1,23 @@
+TOP ERP - Update v22: Import Excel barang memuat Diskon Reguler / VOR / Courier
+===============================================================================
+Syarat: migrasi v20 (database/migrasi_v20_diskon_vor_courier.sql) sudah dijalankan.
+Tidak ada perubahan database tambahan.
+
+FILE YANG DIUPLOAD KE SERVER (timpa)
+  application/models/warehouse/Mod_impor.php
+  application/views/warehouse/impor/index.php
+
+CARA PAKAI (Warehouse > Import Barang)
+  1. Pilih gudang, unduh "Seluruh master barang" (atau template kosong).
+     Kolom baru: disc_vor (Diskon VOR %), disc_cour (Diskon Courier %); kolom diskon = Diskon Reguler %.
+  2. Isi / ubah diskon di Excel (persen dari Price List, boleh desimal mis. 37,5). Sel kosong = tidak diubah.
+  3. Unggah -> pratinjau menampilkan kolom Disk Reg %, VOR %, Courier % (yang berubah diberi warna).
+  4. Proses. Mode "Hanya perbarui harga" ikut memperbarui ketiga diskon.
+  Judul kolom lain yang dikenali: "Diskon VOR", "VOR", "Diskon Courier", "Courier", "Kurir", "Diskon Reguler".
+
+SISTEM MENARIK DATA
+  Estimasi Penawaran gudang membaca diskon ini sesuai jenis harga (Reguler / VOR / Courier):
+  DNP = Price List - diskon jenis; harga jual READY = DNP + margin, INDENT = Price List.
+
+PERBAIKAN
+  Diskon Reguler dulu dipotong 3 karakter saat impor (37.5 tersimpan "37."); sekarang tersimpan utuh.

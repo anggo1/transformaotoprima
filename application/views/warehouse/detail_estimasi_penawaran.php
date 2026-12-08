@@ -33,11 +33,14 @@ table.dataTable td {
                             <th>Part Name</th>
                             <th>Stock</th>
                             <th>Price List</th>
-                            <th>Discount</th>
-                            <th>Net Price</th>
+                            <th title="Dasar DNP: Reguler / VOR / Courier">Jenis</th>
+                            <th>DNP</th>
+                            <th title="Diskon dari DCVI: (Price List - DNP) / Price List">Diskon DCVI</th>
+                            <th title="Margin di atas DNP. Klik, ketik persen, Enter untuk simpan">Margin</th>
+                            <th title="Harga jual per unit. Klik, ketik harga, Enter untuk simpan">Net Price</th>
                             <th>Qty</th>
                             <th>Ammount</th>
-                            <th>Remark</th>
+                            <th>Ket. Stock</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -45,6 +48,12 @@ table.dataTable td {
                         <?php
                   $no = 1;
                   foreach ($dataDetail as $s) {
+                      $pl = isset($s->price_list) ? (float) $s->price_list : 0;
+                      $dnp = isset($s->dnp) ? (float) $s->dnp : 0;
+                      $rugi = $dnp > 0 && (float) $s->harga_net < $dnp;
+                      $dcvi = $pl > 0 && $dnp > 0 ? round(($pl - $dnp) / $pl * 100, 2) : null;
+                      $mgn = $dnp > 0 && (float) $s->harga_net > 0 ? round(((float) $s->harga_net - $dnp) / $dnp * 100, 2) : null;
+                      $pct = function ($v) { return rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',') . '%'; };
                   ?>
                         <tr>
 
@@ -52,13 +61,25 @@ table.dataTable td {
                             <td><?php echo $s->no_part; ?></td>
                             <td><?php echo $s->nama_part; ?></td>
                             <td><?php echo $s->stok_akhir; ?></td>
-                            <td><?php echo nf($s->harga); ?></td>
-                            <td title="Double click Untuk Edit Dan Tekan Enter untuk Simpan"
-                                onclick="this.contentEditable=true; this.className='inEdit';"
-                                onblur="this.contentEditable=false; this.className='inEdit';"
-                                onkeypress="saveDiskon(event,'<?php echo $s->id_estimasi_penawaran; ?>','<?php echo $s->id_detail; ?>','<?php echo $s->harga; ?>',$(this).html() )">
-                                <?php echo (isset($s->diskon_tipe) && $s->diskon_tipe === 'N' && (float) $s->diskon_nilai > 0) ? 'Rp ' . number_format((float) $s->diskon_nilai, 0, ',', '.') : ($s->diskon !== '' && $s->diskon !== null ? $s->diskon . '%' : ''); ?></td>
-                            <td><?php echo nf($s->harga_net); ?></td>
+                            <td class="text-right text-muted"><?php echo $pl > 0 ? nf($pl) : '-'; ?></td>
+                            <td>
+                                <?php $jn = isset($s->jenis_harga) && $s->jenis_harga !== '' ? $s->jenis_harga : 'REG'; ?>
+                                <select class="form-control form-control-sm ep-jenis" style="min-width:92px" data-id="<?php echo $s->id_detail; ?>">
+                                    <?php foreach (array('REG' => 'Reguler', 'VOR' => 'VOR', 'COUR' => 'Courier') as $jk => $jl) { ?><option value="<?php echo $jk; ?>"<?php echo $jk === $jn ? ' selected' : ''; ?>><?php echo $jl; ?></option><?php } ?>
+                                </select>
+                            </td>
+                            <td class="text-right text-muted"><?php echo $dnp > 0 ? nf($dnp) : '-'; ?></td>
+                            <td class="text-right text-muted"><?php echo $dcvi !== null ? $pct($dcvi) : '-'; ?></td>
+                            <td class="text-right <?php echo $mgn !== null && $mgn < 0 ? 'text-danger font-weight-bold' : ''; ?>"
+                                title="<?php echo $dnp > 0 ? 'Klik, ketik margin (%), Enter untuk simpan' : 'DNP belum ada: isi Net Price langsung'; ?>"
+                                <?php if ($dnp > 0) { ?>onclick="this.contentEditable=true; this.className='inEdit text-right';"
+                                onblur="this.contentEditable=false;"
+                                onkeypress="saveMargin(event,'<?php echo $s->id_detail; ?>',$(this).text())"<?php } ?>><?php echo $mgn !== null ? $pct($mgn) : '-'; ?></td>
+                            <td class="text-right <?php echo $rugi ? 'text-danger font-weight-bold' : ((float) $s->harga_net <= 0 ? 'bg-warning' : ''); ?>"
+                                title="<?php echo $rugi ? 'Di bawah DNP! ' : ''; ?>Klik untuk ubah harga, Enter untuk simpan"
+                                onclick="this.contentEditable=true; this.className='inEdit text-right';"
+                                onblur="this.contentEditable=false;"
+                                onkeypress="saveHarga(event,'<?php echo $s->id_detail; ?>',$(this).text())"><?php echo (float) $s->harga_net > 0 ? nf($s->harga_net) : 'isi harga'; ?><?php echo $rugi ? ' <i class="fas fa-exclamation-triangle"></i>' : ''; ?></td>
                             <td title="Double click Untuk Edit Dan Tekan Enter untuk Simpan"
                                 onclick="this.contentEditable=true; this.className='inEdit';"
                                 onblur="this.contentEditable=false; this.className='inEdit';"
@@ -109,11 +130,37 @@ function saveDiskon(e, idpo, id, hrg_part, diskon) {
                 'hrg_part': hrg_part,
                 'diskon': diskon,
             },
-            success: function(response) {
-
+            dataType: 'json',
+            success: function(o) {
+                if (o && o.status === false) Swal.fire({ icon: 'error', title: o.pesan });
                 tampilDetail(idpo);
-            }
+            },
+            error: function () { tampilDetail(idpo); }
         });
+    }
+}
+$('#list-po').off('change', '.ep-jenis').on('change', '.ep-jenis', function () {
+    $.post("<?php echo base_url('EstimasiPenawaran/updateJenis')?>", { id: $(this).data('id'), jenis: $(this).val() }, function (o) {
+        if (o && o.status === false) Swal.fire({ icon: 'warning', title: o.pesan });
+        tampilDetail();
+    }, 'json');
+});
+function saveMargin(e, id, margin) {
+    if (e.keyCode === 13) {
+        e.preventDefault();
+        $.post("<?php echo base_url('EstimasiPenawaran/updateMargin')?>", { id: id, margin: margin }, function (o) {
+            if (o && o.status === false) Swal.fire({ icon: 'error', title: o.pesan });
+            tampilDetail();
+        }, 'json');
+    }
+}
+function saveHarga(e, id, harga) {
+    if (e.keyCode === 13) {
+        e.preventDefault();
+        $.post("<?php echo base_url('EstimasiPenawaran/updateHarga')?>", { id: id, harga: harga }, function (o) {
+            if (o && o.status === false) Swal.fire({ icon: 'error', title: o.pesan });
+            tampilDetail();
+        }, 'json');
     }
 }
 function saveData(e, idpo, id, hrg_part, jml_part) {

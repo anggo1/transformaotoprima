@@ -1,0 +1,61 @@
+TOP ERP - Update v28: ACC invoice Finance, After Sales, Marketing & Gudang (dokumen "Update terbaru TOP")
+=====================================================================================================
+LANGKAH PASANG (lokal & server)
+  1. Backup database.
+  2. Bila belum: jalankan database/migrasi_v27_invoice.sql
+  3. Jalankan database/migrasi_v28_acc_invoice_aftersales.sql (aman diulang).
+  4. Upload / timpa semua file di folder application/ paket ini (lihat daftar di bawah).
+  5. Server Ubuntu: folder upload harus bisa ditulis web server:
+       sudo mkdir -p /var/www/html/top/uploads/invoice
+       sudo chown -R www-data:www-data /var/www/html/top/uploads
+     (sesuaikan path). Pastikan ekstensi GD aktif untuk kompres foto:  sudo apt install php-gd && sudo systemctl restart apache2
+  6. Logout - login lagi agar menu baru muncul.
+
+FILE
+  BARU   : controllers/BastUnit.php, InvoiceLihat.php, InvoiceGudang.php, InvoiceService.php, InvoiceMarketing.php
+           views/accounting/invoice/lihat.php, upload.php
+           views/marketing/bast_unit.php, bast_unit_form.php, bast_unit_cetak.php
+  DIUBAH : controllers/Invoice.php, EstimasiPenawaran.php, EstimasiPenawaranService.php, PartKeluarWo.php, PartRequest.php,
+           PenjualanUnit.php, ReportService.php, Spk.php
+           libraries/Gudang.php
+           models/accounting/Mod_invoice.php, models/warehouse/Mod_part_keluar_wo.php
+           views/accounting/invoice/cetak.php, form.php, index.php, setting.php
+           views/service/detail_start_work_order.php, estimasi_penawaran_service.php, part_request.php,
+           views/service/modals/modal_cetak_dokumen.php, views/service/report_service/cetak_dokumen.php
+           views/warehouse/cetak_penawaran.php, data_part_keluar_wo.php, estimasi_penawaran.php
+
+ACCOUNTING / SEMUA INVOICE
+  - Alur: Draft -> Ajukan -> ACC Finance -> Cetak & TTD basah -> Upload scan = Final.
+  - ACC hanya oleh level Finance/Accounting (+Super Admin); atur di Invoice > Pengaturan > Persetujuan.
+  - Draft belum dijurnal & belum punya nomor resmi. Saat ACC: nomor INV terbit + jurnal piutang diposting.
+  - Tab "Draft & menunggu ACC": Cetak draft (watermark DRAFT), Ubah, Ajukan, ACC, Tolak (dengan alasan), Hapus.
+  - Tab "Invoice terbit": status ACC, upload scan TTD, upload faktur pajak (PDF/foto + NSFP), lihat berkas.
+  - Upload foto dikecilkan otomatis di browser & server (maks 2480 px = A4 300 dpi, JPEG 85%): tetap tajam saat dicetak,
+    ukuran turun dari beberapa MB menjadi ratusan KB. PDF disimpan apa adanya.
+  - Penjualan unit: tombol Posting di Penjualan Unit sekarang = ajukan ACC (Finance langsung ACC).
+
+GUDANG / SERVICE / MARKETING
+  - Menu baru "Invoice & Faktur Pajak" (baca-saja) di Warehouse, After Sales, Marketing: hanya invoice yang sudah di-ACC,
+    unduh faktur pajak, lihat scan TTD, cetak. Pencarian no. WO / DO / invoice tanpa batas tanggal.
+
+AFTER SALES
+  - Penawaran Walk-in (Estimasi Penawaran Service): konsumen datang langsung -> nomor WO otomatis -> langsung form penawaran.
+  - Nomor penawaran bulanan: SV/TOP/SBY/12/26/0001 (service), SP/TOP/SBY/12/26/0001 (sparepart gudang).
+  - Cetak penawaran service = format penawaran gudang (+ baris jasa, subtotal labour) + blok "Menyetujui" (nama, TTD, tanggal).
+    Blok "Menyetujui" juga ada di cetak penawaran gudang.
+  - Part Request: tombol "Setujui (Foreman)" hanya untuk level Foreman; nama & waktu persetujuan tercetak di kolom Foreman,
+    bila belum disetujui tercetak "BELUM DISETUJUI".
+  - DO Service (jasa yang dikerjakan + part yang benar-benar keluar gudang, selisih dengan estimasi ditandai):
+    tombol "Cetak DO service" di tab Status Kerja Work Order, atau pilihan "DO Service" di modal cetak dokumen WO.
+    Nomor DO/SV/TOP/SBY/12/26/0001 dibuat sekali saat pertama dicetak.
+
+MARKETING
+  - SPK baru otomatis dibuatkan data Penjualan Unit (harga, BBN, PPN) -> invoice unit lewat ACC Finance.
+    Cetak invoice unit memuat rincian harga kendaraan, pembayaran diterima & sisa piutang / leasing.
+  - Menu "Serah Terima Kendaraan" (BAST): penerima, KM/BBM, checklist kelengkapan (Diserahkan/Menyusul/Tidak ada),
+    foto serah terima, cetak A4. Tanggal BAST mengisi tanggal serah di Penjualan Unit.
+
+GUDANG
+  - Barang keluar WO: daftar WO menampilkan status "WO Closed" / "Open" dan jumlah item yang sudah keluar.
+  - Tombol "Skip" (dengan alasan: data percobaan, stok kosong, dibatalkan, part dari customer) -> WO tidak tampil lagi.
+    Stok tidak berubah. Tab "WO di-skip" untuk melihat & mengembalikan.

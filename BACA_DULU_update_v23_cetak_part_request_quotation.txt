@@ -1,0 +1,15 @@
+TOP ERP - Update v23: cetak Part Request & Quotation Form (After Sales)
+=======================================================================
+Tidak ada perubahan database.
+
+FILE YANG DIUPLOAD KE SERVER (timpa)
+  application/views/service/report_service/cetak_dokumen.php   (sudah termasuk perubahan v19)
+
+PART REQUEST
+  - Kotak "Penawaran gudang terkait (Use On)" diganti "Issued (jenis dari Service Advisor)":
+    jenis pembayaran WO (Cash / Internal / Warranty / Goodwill) · Free service · nama SA.
+  - Kotak "Customer complaint" dihapus; "Requested by" melebar.
+
+QUOTATION FORM
+  - Kolom Discount disembunyikan. Kolom Price menampilkan harga setelah diskon sehingga
+    Price x Qty = Total. Baris "Total discount (sudah dipotong)" juga tidak dicetak.

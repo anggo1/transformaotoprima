@@ -1,0 +1,38 @@
+TOP ERP - Update v20: Diskon DCVI per lokasi Reguler / VOR / Courier + jenis harga di Penawaran
+==============================================================================================
+Syarat: v17 - v19 sudah terpasang.
+
+1. DATABASE (phpMyAdmin, backup dulu)
+   database/migrasi_v20_diskon_vor_courier.sql   (aman dijalankan berulang)
+
+2. FILE YANG DIUPLOAD KE SERVER (timpa)
+   application/libraries/Gudang.php
+   application/models/Mod_sparepart.php
+   application/models/Mod_estimasi_penawaran.php
+   application/controllers/EstimasiPenawaran.php
+   application/views/warehouse/modals/modal_tambah_part.php
+   application/views/warehouse/estimasi_penawaran.php
+   application/views/warehouse/detail_estimasi_penawaran.php
+
+3. MATERIAL & SPAREPART (form tambah / edit barang)
+   - Kotak "Diskon DCVI lokasi <lokasi user>": Reguler %, VOR %, Courier % (persen dari Price List),
+     langsung terlihat DNP hasilnya untuk tiap jenis.
+   - Reguler = kolom diskon DCVI yang sudah ada (discount_jkt/cbt/sby); VOR & Courier kolom baru.
+   - Saat edit, tabel kecil menampilkan Price List, DNP & ketiga diskon untuk Jakarta, Cibitung, Surabaya.
+   - Harga Net (DNP Reguler) kosong tapi Price List & diskon Reguler diisi -> DNP dihitung otomatis.
+   - PERBAIKAN BUG: form edit dulu menampilkan Price List / Harga Net = 0 dan lokasi rak kosong, sehingga
+     menyimpan edit bisa MENIMPA harga & rak dengan 0 / kosong. Sekarang terisi data lokasi user.
+     Tambah barang dari lokasi Cibitung dulu tersimpan ke kolom Surabaya; sudah diperbaiki.
+
+4. ESTIMASI PENAWARAN
+   - Pilihan "Jenis harga (DNP DCVI)": Reguler / VOR / Courier di header = bawaan part yang ditambahkan.
+     Mengganti pilihan saat sudah ada part -> ditawarkan "ganti semua part" atau "hanya part baru".
+   - Kolom "Jenis" per part di tabel (bisa diubah per baris).
+   - DNP = Price List - diskon jenis terpilih. Harga jual: READY = DNP + margin % (maks. Price List),
+     INDENT = Price List. Kolom Diskon DCVI, DNP & Margin ikut jenis yang dipilih.
+   - Diskon VOR / Courier part belum diisi -> otomatis memakai Reguler (muncul pemberitahuan).
+   - Harga yang sudah diubah manual (Net Price / Margin) tidak ditimpa saat ganti jenis; DNP-nya tetap
+     diperbarui sehingga kolom Margin menunjukkan margin terhadap DNP jenis baru.
+
+CATATAN
+   - Import Excel barang belum memuat kolom VOR / Courier; isi lewat form Material & Sparepart.

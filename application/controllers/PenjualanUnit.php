@@ -19,6 +19,8 @@ class PenjualanUnit extends MY_Controller
     public function index()
     {
         $this->load->library('akuntansi');
+        // v28: SPK baru yang belum tercatat otomatis dibuatkan data penjualan unit
+        if (is_file(APPPATH . 'models/accounting/Mod_invoice.php')) { $this->load->model('accounting/Mod_invoice', 'inv'); $this->inv->sinkron_spk_baru(); }
         $kas = array();
         foreach ($this->akuntansi->akun_kategori('KAS_BANK') as $a) $kas[$a->kode_akun] = $a->kode_akun . ' · ' . $a->nama_akun;
         $data = array('page' => 'Penjualan Unit', 'judul' => 'Marketing Sales', 'akses' => $this->hak_akses(),
@@ -115,6 +117,18 @@ class PenjualanUnit extends MY_Controller
     {
         $this->wajib('edit');
         $id = (int) $this->input->post('id'); $this->cek_wilayah_id($id);
+        // v28: semua invoice harus di-ACC Finance. Selain Finance, posting = ajukan invoice ke menu Invoice & Penagihan.
+        if (is_file(APPPATH . 'models/accounting/Mod_invoice.php')) {
+            $this->load->model('accounting/Mod_invoice', 'inv');
+            if ($this->input->post('batal') === 'Y' && ! $this->inv->boleh_acc()) $this->json(array('status' => false, 'pesan' => 'Batal posting invoice hanya oleh Finance.'));
+            if ($this->input->post('batal') !== 'Y') {
+                $idd = $this->inv->draft_unit($id, 'ajukan');
+                if ( ! $idd) $this->json(array('status' => false, 'pesan' => $this->inv->error));
+                if ( ! $this->inv->boleh_acc()) $this->json(array('status' => true, 'pesan' => 'Invoice unit diajukan ke Finance untuk ACC (menu Accounting > Invoice & Penagihan).'));
+                $idf = $this->inv->draft_acc($idd);
+                $this->json($idf ? array('status' => true, 'pesan' => 'Di-ACC & diposting: faktur piutang, PPN, titipan BBN, fee & penerimaan sudah dijurnal.') : array('status' => false, 'pesan' => $this->inv->error));
+            }
+        }
         $ok = $this->input->post('batal') === 'Y' ? $this->pj->batal_posting($id) : $this->pj->posting($id);
         $this->json($ok ? array('status' => true, 'pesan' => $this->input->post('batal') === 'Y' ? 'Posting dibatalkan, jurnal dihapus.' : 'Diposting: faktur piutang, PPN, titipan BBN, fee & penerimaan sudah dijurnal.')
                         : array('status' => false, 'pesan' => $this->pj->error));

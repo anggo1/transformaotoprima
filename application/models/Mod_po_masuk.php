@@ -4,8 +4,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
 class Mod_po_masuk extends CI_Model
 {
     var $table = 'tbl_wh_barang';
-    var $column_search = array('a.no_part','a.nama_part','a.satuan','a.harga_baru','a.diskon','a.harga_net','a.harga_rata','a.ppn','a.harga_valid','a.ket_harga');
-    var $column_order = array('null','a.no_part','a.nama_part','a.satuan','a.harga_baru','a.diskon','a.harga_net','a.harga_rata','a.ppn','a.harga_valid','a.ket_harga');
+    var $column_search = array('a.no_part','a.nama_part','a.satuan');
+    var $column_order = array('a.id_part','a.no_part','a.nama_part','a.satuan');
     var $order = array('id_part' => 'desc'); // default order 
 
     public function __construct()
@@ -39,7 +39,7 @@ class Mod_po_masuk extends CI_Model
             $i++;
         }
 
-        if (isset($_POST['order'])) // here order processing
+        if (isset($_POST['order']) && isset($this->column_order[$_POST['order']['0']['column']])) // here order processing
         {
             $this->db->order_by($this->column_order[$_POST['order']['0']['column']], $_POST['order']['0']['dir']);
         } else if (isset($this->order)) {
@@ -121,32 +121,60 @@ class Mod_po_masuk extends CI_Model
 
         return $this->db->affected_rows();
     }
-    public function insertDetailPo($data)
+    /** tambah part ke PO masuk; harga jual dari aturan gudang (READY = DNP + margin, INDENT = Price List) */
+    public function insertDetailPo($data, $qty = 1, $harga = null, $remark = null)
     {
-        $datenow = date("Y-m-d");
-		$harga=$data['harga_baru'];
-		$harga_baru =str_replace(",","", $harga);
-        $sql = "INSERT INTO tbl_wh_detail_po_masuk SET
-            id_detail       ='',
-            id_po_masuk           ='" . $this->db->escape_str((string) $data['id_po_masuk']) . "',
-            no_part         ='" . $this->db->escape_str((string) $data['no_part']) . "',
-            nama_part       ='" . $this->db->escape_str((string) $data['nama_part']) . "',
-            satuan       ='" . $this->db->escape_str((string) $data['satuan']) . "',
-            harga           ='" . $this->db->escape_str((string) $harga_baru). "',
-            stok_akhir     ='" . $this->db->escape_str((string) $data['stok']) . "'";
-        $this->db->query($sql);
-
+        $this->load->library('gudang');
+        $b = $this->gudang->barang($data['no_part'] ?? '');
+        if ( ! $b) return 0;
+        $hj = $this->gudang->harga_jual($b);
+        $h = $harga === null ? $hj['harga'] : round((float) $harga);
+        $this->db->insert('tbl_wh_detail_po_masuk', array(
+            'id_po_masuk' => (string) $data['id_po_masuk'],
+            'no_part'     => $b->no_part,
+            'nama_part'   => $b->nama_part,
+            'satuan'      => $b->satuan,
+            'harga'       => $h,
+            'jumlah'      => (float) $qty,
+            'sisa'        => (float) $qty,
+            'total_harga' => round($h * (float) $qty),
+            'stok_akhir'  => (string) ($hj['stok'] + 0),
+            'status'      => 'N',
+            'remark'      => $remark === null ? $hj['ket'] : (string) $remark,
+        ));
         return $this->db->affected_rows();
     }
+    /** salin part + harga net + qty dari estimasi penawaran */
+    public function ambil_penawaran($id_po, $id_pen)
+    {
+        $h = $this->db->get_where('tbl_wh_estimasi_penawaran', array('id_estimasi_penawaran' => $id_pen), 1)->row();
+        if ( ! $h) return array('status' => false, 'pesan' => 'Penawaran tidak ditemukan.');
+        $rows = $this->db->order_by('id_detail', 'ASC')->get_where('tbl_wh_detail_estimasi_penawaran', array('id_estimasi_penawaran' => $id_pen))->result();
+        $n = 0; $gagal = array();
+        foreach ($rows as $r) {
+            $harga = (float) $r->harga_net > 0 ? $r->harga_net : $r->harga;
+            if ($this->insertDetailPo(array('id_po_masuk' => $id_po, 'no_part' => $r->no_part), (float) $r->jumlah, $harga, $r->remark)) $n++;
+            else $gagal[] = $r->no_part;
+        }
+        return array('status' => $n > 0, 'pesan' => $gagal ? 'Tidak ada di master barang: ' . implode(', ', $gagal) : ($n ? '' : 'Penawaran ini belum punya part.'),
+            'customer' => $h->id_customer, 'no_penawaran' => $h->kode_estimasi_penawaran);
+    }
+    function update_harga($id, $harga)
+    {
+        $r = $this->db->get_where('tbl_wh_detail_po_masuk', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 0;
+        $this->db->where('id_detail', (int) $id)->update('tbl_wh_detail_po_masuk', array('harga' => round($harga), 'total_harga' => round($harga * (float) $r->jumlah)));
+        return 1;
+    }
     function update_detailPo($id,$jml_part,$hrg_part)
-		{			
-		$jml =str_replace(" ","", $jml_part);
-		$total=$hrg_part*$jml;
-			$sql_update = "UPDATE tbl_wh_detail_po_masuk SET jumlah ='".$this->db->escape_str((string) $jml_part)."', total_harga = '".$this->db->escape_str((string) $total)."', sisa ='".$this->db->escape_str((string) $jml_part)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'"; $this->db->query($sql_update);
-			
-		return $this->db->affected_rows();
-			//return $data->row();
-		}
+    {
+        $this->load->library('gudang');
+        $jml = Gudang::angka($jml_part);
+        $r = $this->db->get_where('tbl_wh_detail_po_masuk', array('id_detail' => (int) $id))->row();
+        if ( ! $r) return 0;
+        $this->db->where('id_detail', (int) $id)->update('tbl_wh_detail_po_masuk', array('jumlah' => $jml, 'sisa' => $jml, 'total_harga' => round((float) $r->harga * $jml)));
+        return $this->db->affected_rows();
+    }
     function update_remark($id,$remark)
 		{			
 			$sql_update = "UPDATE tbl_wh_detail_po_masuk SET remark ='".$this->db->escape_str((string) $remark)."' WHERE id_detail ='".$this->db->escape_str((string) $id)."'"; $this->db->query($sql_update);

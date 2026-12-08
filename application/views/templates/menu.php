@@ -283,6 +283,7 @@ $navTengah = count($navTombol) >= 3 ? 2 : -1; // tombol ke-3 menjadi tombol bula
 <script>window.TOP = { baseUrl: '<?php echo base_url(); ?>', siteUrl: '<?php echo rtrim(site_url(), '/'); ?>/', lang: '<?php echo $pref['bahasa']; ?>', tema: '<?php echo $pref['tema']; ?>', txt: { sematkan: <?php echo json_encode(t('sematkan')); ?>, lepas: <?php echo json_encode(t('lepas')); ?> } };</script>
 <script src="<?php echo $asset; ?>js/top-app.js?v=3.0.0"></script>
 <script src="<?php echo $asset; ?>js/top-sinar.js?v=1.0.0"></script>
+<script src="<?php echo $asset; ?>js/top-dropdown.js?v=1.1.0"></script>
 <script src="<?php echo $asset; ?>js/top-print.js?v=7.0.0"></script>
 <script src="<?php echo $asset; ?>js/top-chart.js?v=3.0.0" defer></script>
 

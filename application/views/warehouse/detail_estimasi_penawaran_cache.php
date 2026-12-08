@@ -31,9 +31,9 @@
                     <td><?php echo $s->no_part; ?></td>
                     <td><?php echo $s->nama_part; ?></td>
                     <td><?php echo $s->satuan; ?></td>
-                    <td><?php echo nf($s->harga); ?></td>
+                    <td><?php echo nf($s->harga_net > 0 ? $s->harga_net : $s->harga); ?></td>
                     <td><?php echo $s->jumlah; ?></td>
-                    <td><?php echo nf($s->harga*$s->jumlah); ?></td>
+                    <td><?php echo nf($s->total_harga); ?></td>
                   </tr>
                 <?php
                     $no++;

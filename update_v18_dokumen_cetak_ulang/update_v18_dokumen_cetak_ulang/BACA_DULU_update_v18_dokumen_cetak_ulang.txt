@@ -1,0 +1,44 @@
+TOP ERP - Update v18: Report "Dokumen & Cetak Ulang" + tombol cetak ulang di semua report gudang
+=================================================================================================
+Syarat: v17 sudah terpasang (Gudang.php, cetak DO, cetak penawaran baru).
+
+1. FILE YANG DIUPLOAD KE SERVER
+   application/controllers/ReportWhDokumen.php                  (baru)
+   application/libraries/Lapwh_report.php                       (timpa)
+   application/models/warehouse/Mod_lapwh.php                   (timpa)
+   application/views/warehouse/report_wh/lapwh.php              (timpa)
+   Ingat: server Ubuntu membedakan huruf besar-kecil, nama file harus persis seperti di atas.
+
+2. DATABASE (phpMyAdmin)
+   database/migrasi_v18_dokumen_gudang.sql
+   -> menambah menu Warehouse Report > "Dokumen & Cetak Ulang"; hak akses disalin dari
+      "Pengeluaran Barang". Logout lalu login lagi agar menu baru muncul.
+
+3. MENU BARU: Warehouse Report > Dokumen & Cetak Ulang
+   Satu daftar untuk SEMUA dokumen gudang, masing-masing dengan tombol cetak ulang:
+     Surat Jalan Non PO   -> Surat Jalan (format DO) + Bon
+     Surat Jalan PO       -> Surat Jalan (format DO) + Bon
+     Surat Jalan WO       -> Surat Jalan (format DO)
+     Estimasi Penawaran   -> Penawaran (tab baru, format v17) + Internal
+     PO Masuk             -> PO Masuk
+     Purchase Order       -> PO ke supplier
+     Part Order           -> Part Order
+     Penerimaan / Return  -> Bukti penerimaan (PO / non-PO)
+   - Filter: periode (bawaan bulan berjalan), gudang, jenis dokumen, cari (no dokumen, no SJ, customer,
+     supplier, referensi, pembuat).
+   - Kolom No. Surat Jalan tersendiri; cari no SJ langsung lewat kotak Cari.
+   - Kartu ringkasan: jumlah dokumen, surat jalan, penawaran, PO masuk, penerimaan, perlu dicek.
+   - "Perlu dicek": surat jalan tanpa nomor, nomor SJ dipakai lebih dari satu dokumen, item qty 0,
+     tanpa harga, tujuan kosong / test, dll.
+   - Klik baris: rincian item + tombol cetak ulang + tombol buka menu transaksi.
+   - Rekap per jenis dokumen / customer-supplier / bulan / pembuat / gudang; Excel daftar, item, rekap.
+
+4. TAMBAHAN DI 7 REPORT GUDANG YANG SUDAH ADA
+   List PO, List PO Masuk, List Part Order, List Penawaran, Penerimaan Barang, Pengeluaran Barang,
+   Report Barang Return sekarang punya kolom "Cetak ulang" + tombol cetak di jendela rincian.
+   Pengeluaran Barang menampilkan No. SJ di kolom Referensi (WO, PO, Non PO).
+
+5. CATATAN
+   - Cetak ulang memakai cetakan asli tiap menu (bukan salinan), jadi isinya selalu data terbaru.
+   - Dokumen lama sebelum v17 tetap bisa dicetak; surat jalan lama yang belum punya no SJ ditandai
+     "Tanpa no. surat jalan" di kolom Perlu dicek.

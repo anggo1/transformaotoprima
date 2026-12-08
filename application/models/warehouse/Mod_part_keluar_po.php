@@ -65,16 +65,32 @@ class Mod_part_keluar_po extends CI_Model
     }
     function cari_barang($no_po)
     {
-        //$tgl   = explode('-', $tgl_po);
-        //$tglnya = $tgl[2] . "-" . $tgl[1] . "-" . $tgl[0] . "";
-        $sql    = "SELECT a.*,b.nama_part,b.satuan,b.stok_jkt,b.stok_cbt,b.stok_sby
+        $sql    = "SELECT a.*, b.nama_part AS nama_barang, b.satuan AS satuan_barang, b.stok_jkt, b.stok_cbt, b.stok_sby,
+                    IF(a.status = 'P', a.sisa, a.jumlah) AS sisa_kirim
         FROM tbl_wh_detail_po_masuk AS a 
         LEFT JOIN tbl_wh_barang AS b ON b.no_part=a.no_part
-        WHERE id_po_masuk ='" . $this->db->escape_str((string) $no_po) . "' AND status !='Y'";
+        WHERE a.id_po_masuk ='" . $this->db->escape_str((string) $no_po) . "' AND a.status !='Y'
+        ORDER BY a.id_detail ASC";
         $data = $this->db->query($sql);
-
-
         return $data->result();
+    }
+    /** detail yang sudah dikeluarkan pada satu surat jalan */
+    function detail_keluar($kode_keluar)
+    {
+        $sql = "SELECT a.*, b.stok_jkt, b.stok_cbt, b.stok_sby, b.satuan
+            FROM tbl_wh_detail_part_keluar_po a LEFT JOIN tbl_wh_barang b ON b.no_part = a.no_part
+            WHERE a.kode_keluar = " . $this->db->escape((string) $kode_keluar) . " ORDER BY a.id ASC";
+        return $this->db->query($sql)->result();
+    }
+    /** kode transaksi keluar PO: mm/yy/0001 */
+    function kode_baru($tgl)
+    {
+        $t = strtotime($tgl) ?: time();
+        $aw = date('m', $t) . '/' . date('y', $t) . '/';
+        $max = 0;
+        foreach ($this->db->select('kode_keluar')->like('kode_keluar', $aw, 'after')->get('tbl_wh_part_keluar_po')->result() as $r)
+            if (preg_match('/(\d+)$/', $r->kode_keluar, $m) && (int) $m[1] > $max) $max = (int) $m[1];
+        return $aw . sprintf('%04d', $max + 1);
     }
     function select_part_nopo()
     {
@@ -115,78 +131,83 @@ class Mod_part_keluar_po extends CI_Model
         return $data = $query_result->result();
     }
 
-    public function insert_part($kode_keluar, $data)
+    /**
+     * Simpan pengeluaran barang PO. $item = [[id_detail, qty], ...]
+     * Mengembalikan true atau array pesan error.
+     */
+    public function simpan_keluar(array $hd, array $item)
     {
-        //$id = md5(DATE('ymdhms') . rand());
-        $idlokasi = $this->session->userdata['lokasi'];
-
-        $id_po_masuk = $this->input->post('id_po_masuk');
-        $no_part = $this->input->post('no_part');
-        $nama_part = $this->input->post('nama_part');
-        $jumlah = $this->input->post('jumlah');
-        $harga = $this->input->post('harga');
-        $jml_keluar = $this->input->post('jml_keluar');
-        $total_harga = $this->input->post('total_harga');
-
-
-        $tgl_keluar =  date("y-m-d");
-        //$stok_awal       = $d_data['stok'];
-        $field = null;
-        if ($idlokasi == "Jakarta") {
-            $field = 'stok_jkt';
-        } elseif ($idlokasi == "Cibitung") {
-            $field = 'stok_cbt';
-        } elseif ($idlokasi == "Surabaya") {
-            $field = 'stok_sby';
+        $this->load->library('gudang');
+        $err = array();
+        $po = $this->db->get_where('tbl_wh_po_masuk', array('id_po_masuk' => $hd['id_po_masuk']), 1)->row();
+        if ( ! $po) return array('PO masuk tidak ditemukan. Pilih No PO dari daftar.');
+        $rows = array();
+        foreach ($this->db->get_where('tbl_wh_detail_po_masuk', array('id_po_masuk' => $hd['id_po_masuk']))->result() as $r) $rows[(int) $r->id_detail] = $r;
+        $pakai = array(); $perPart = array();
+        foreach ($item as $it) {
+            $r = $rows[(int) $it[0]] ?? null;
+            $q = (float) $it[1];
+            if ( ! $r || $q <= 0) continue;
+            $sisa = $r->status === 'P' ? (float) $r->sisa : (float) $r->jumlah;
+            if ($r->status === 'Y') { $err[] = $r->no_part . ' sudah dikirim penuh'; continue; }
+            if ($q > $sisa) { $err[] = $r->no_part . ' qty keluar ' . ($q + 0) . ' melebihi sisa PO ' . ($sisa + 0); continue; }
+            $pakai[] = array($r, $q, $sisa);
+            $np = trim($r->no_part);
+            $perPart[$np] = ($perPart[$np] ?? 0) + $q;
         }
+        if ( ! $pakai && ! $err) $err[] = 'Isi qty keluar minimal satu part.';
+        if ( ! $err) { $s = $this->gudang->cek_stok($perPart); if ($s) $err[] = 'Stok tidak cukup: ' . implode('; ', $s); }
+        if ($err) return $err;
 
-        $data1 = array();
-        if ($field !== null) {
-            foreach ($no_part as $key => $value) {
-                $total = isset($stok[$key]) && isset($jml_keluar[$key]) ? $stok[$key] - $jml_keluar[$key] : 0;
-                $data1[] = array(
-                    'no_part' => $value,
-                    $field => $total
-                );
-            }
-            $this->db->update_batch('tbl_wh_barang', $data1, 'no_part');
+        $lok = $this->session->userdata('lokasi');
+        $this->db->trans_start();
+        $head = array(
+            'kode_keluar' => $hd['kode_keluar'], 'id_po_masuk' => $po->id_po_masuk, 'kode_po' => $po->kode_po,
+            'tgl_po' => $po->tgl_po, 'kode_cus' => $hd['kode_cus'] !== '' ? $hd['kode_cus'] : $po->customer, 'nama_cus' => $hd['nama_cus'],
+            'no_sj' => $hd['no_sj'], 'lokasi' => $lok, 'keterangan' => $hd['keterangan'], 'pengguna' => $this->session->userdata('full_name'));
+        foreach (array('tgl_keluar', 'no_po_cus', 'alamat', 'kirim_via', 'kontak', 'telp') as $k)
+            if ($this->db->field_exists($k, 'tbl_wh_part_keluar_po')) $head[$k] = $hd[$k];
+        $this->db->insert('tbl_wh_part_keluar_po', $head);
+        foreach ($pakai as $x) {
+            list($r, $q, $sisa) = $x;
+            $this->db->insert('tbl_wh_detail_part_keluar_po', array(
+                'id_po_masuk' => $po->id_po_masuk, 'kode_keluar' => $hd['kode_keluar'], 'no_part' => $r->no_part, 'nama_part' => $r->nama_part,
+                'jumlah' => $q, 'harga' => $r->harga, 'total_harga' => round((float) $r->harga * $q), 'lokasi' => $lok, 'tgl_keluar' => $hd['tgl_keluar']));
+            $baru = $sisa - $q;
+            $this->db->where('id_detail', $r->id_detail)->update('tbl_wh_detail_po_masuk', array(
+                'sisa' => $baru, 'jml_masuk' => (float) $r->jml_masuk + $q, 'status' => $baru <= 0 ? 'Y' : 'P'));
         }
-
-        $data = array();
-        foreach ($no_part as $key => $value) {
-            $data[]  = array(
-                'kode_keluar' => $kode_keluar,
-                'id_po_masuk' => $id_po_masuk,
-                'no_part' => $no_part[$key],
-                'nama_part' => isset($nama_part[$key]) ? $nama_part[$key] : null,
-                'jumlah' => isset($jumlah[$key]) ? $jumlah[$key] : null,
-                'harga' => isset($harga[$key]) ? $harga[$key] : null,
-                'total_harga' => isset($total_harga[$key]) ? $total_harga[$key] : null,
-                'lokasi' => $idlokasi,
-                'tgl_keluar' => $tgl_keluar
-            );
-        }
-        $this->db->insert_batch('tbl_wh_detail_part_keluar_po', $data);
-        return $this->db->affected_rows();
+        $this->gudang->kurangi_stok($perPart);
+        $belum = $this->db->where('id_po_masuk', $po->id_po_masuk)->where('status !=', 'Y')->count_all_results('tbl_wh_detail_po_masuk');
+        $this->db->where('id_po_masuk', $po->id_po_masuk)->update('tbl_wh_po_masuk', array('status_po' => $belum ? 'P' : 'Y'));
+        $this->db->trans_complete();
+        return $this->db->trans_status() === false ? array('Gagal menyimpan ke database, coba lagi.') : true;
+    }
+    /** header + detail untuk cetak; $id = kode_keluar (baru) atau id_po_masuk (data lama) */
+    private function kunci($id)
+    {
+        return $this->db->where('kode_keluar', $id)->count_all_results('tbl_wh_part_keluar_po') > 0 ? 'kode_keluar' : 'id_po_masuk';
     }
     function select_by_id($id)
     {
+        $kunci = $this->kunci($id);
         $this->db->select('a.*,b.*,c.*,d.kode_pesan,d.tgl_po', FALSE);
         $this->db->from('tbl_wh_part_keluar_po as a');
         $this->db->join('tbl_wh_detail_part_keluar_po as b', 'b.kode_keluar=a.kode_keluar', 'left');
         $this->db->join('(SELECT id_cus AS id_customer, kode_cus, nama_cus, alamat, kota, no_tlp, tlp_person FROM tbl_customer) AS c', 'c.kode_cus=a.kode_cus', 'left', FALSE);
         $this->db->join('tbl_wh_po_masuk as d', 'd.id_po_masuk=a.id_po_masuk', 'left');
-        $this->db->where('a.id_po_masuk', $id);
+        $this->db->where('a.' . $kunci, $id);
         $query_result = $this->db->get();
         return $data = $query_result->result();
     }
     function select_detail_cetak($id)
     {
+        $kunci = $this->kunci($id);
         $this->db->select('a.*,b.*,c.satuan AS nama_satuan', FALSE);
         $this->db->from('tbl_wh_detail_part_keluar_po as a');
         $this->db->join('tbl_wh_barang as b', 'b.no_part=a.no_part', 'left');
         $this->db->join('tbl_wh_satuan as c', 'c.id_satuan=b.satuan', 'left');
-        $this->db->where('a.id_po_masuk', $id);
+        $this->db->where('a.' . $kunci, $id);
         $this->db->order_by('a.id', 'ASC');
 
         $query_result = $this->db->get();

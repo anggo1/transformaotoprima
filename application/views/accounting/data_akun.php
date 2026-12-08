@@ -11,7 +11,7 @@
             $aktif = ! isset($s->is_active) || $s->is_active !== 'N';
             $indent = ! empty($s->parent_kode) ? 'padding-left:1.4rem' : ''; ?>
             <tr<?php echo $aktif ? '' : ' class="text-muted"'; ?>>
-                <td style="<?php echo $indent; ?>"><?php echo html_escape($s->kode_akun); ?></td>
+                <td style="<?php echo $indent; ?>" data-order="<?php echo ($aktif ? '0|' : '1|') . html_escape($s->kode_akun); ?>"><?php echo html_escape($s->kode_akun); ?></td>
                 <td><?php echo html_escape($s->nama_akun); ?><?php echo ! empty($s->parent_kode) ? '<div class="small text-muted">sub dari ' . html_escape($s->parent_kode) . '</div>' : ''; ?></td>
                 <td data-order="<?php echo $kat !== '' && isset(Akuntansi::$KATEGORI[$kat]) ? Akuntansi::$KATEGORI[$kat][3] : 999; ?>"><?php echo $kat !== '' ? html_escape(Akuntansi::label_kategori($kat)) : '<span class="text-warning">belum diatur</span>'; ?></td>
                 <td class="small"><?php echo html_escape(trim($s->nama_kelompok . ' / ' . $s->nama_type, ' /')); ?></td>

@@ -138,11 +138,9 @@ class Mod_jurnal extends CI_Model
     }
     public function select_akun()
     {
-        $sql = " SELECT * FROM tbl_acc_akun";
-
-        $data = $this->db->query($sql);
-
-        return $data->result();
+        // hanya akun aktif (akun lama yang dinonaktifkan tidak boleh dipakai lagi), urut kode
+        if ($this->db->field_exists('is_active', 'tbl_acc_akun')) $this->db->where('is_active <>', 'N');
+        return $this->db->order_by('kode_akun', 'ASC')->get('tbl_acc_akun')->result();
     }
     function view_sparepart($id)
     {

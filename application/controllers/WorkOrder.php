@@ -33,6 +33,7 @@ class WorkOrder extends MY_Controller
             $id_sub=$idnye->id_submenu;
         }
         $viewLevel = $this->Mod_work_order->select_by_level($idlevel, $id_sub);
+        $data = array();
 
         foreach ($viewLevel as $pel1) {
             $row1 = array();
@@ -40,6 +41,7 @@ class WorkOrder extends MY_Controller
             $data1[] = $row1;
 
             $list = $this->Mod_work_order->get_datatables();
+            $prog = $this->Mod_work_order->progres(array_map(function ($x) { return $x->wo_no; }, $list));
             $data = array();
             $no = $_POST['start'];
             foreach ($list as $p) {
@@ -57,19 +59,25 @@ class WorkOrder extends MY_Controller
                 $row[] = $p->free_service == 'Y' ? '<span class="badge badge-success">Free Service</span>' : '<span class="badge badge-warning">Non Free</span>';
                 $row[] = tglIndoPendek($p->date_open_wo);
                 $row[] = $p->clockin;
-                $row[] = empty($p->work_order) ? 'Not Processed' : 'Active';
+                // v26: status WO + progres operasi, tombol aksi berlabel jelas
+                $g = isset($prog[$p->wo_no]) ? $prog[$p->wo_no] : null;
+                if (empty($p->work_order)) {
+                    $row[] = '<span class="badge badge-secondary">Belum diproses</span>';
+                } else {
+                    $st = $g && $g->r > 0 ? '<span class="badge badge-success">Dikerjakan</span>' : ($g && $g->p > 0 ? '<span class="badge badge-warning">Jeda</span>' : '<span class="badge badge-primary">Aktif</span>');
+                    $row[] = $st . ($g ? '<div class="small text-muted text-nowrap">' . (int) $g->f . '/' . (int) $g->n . ' operasi selesai</div>' : '<div class="small text-muted">belum ada operasi</div>');
+                }
                 $row[] = $p->pembuat;
-                    $edit='
-                    <button class="btn btn-xs bg-gradient-dark process-work-order" title="Edit" data-id="'.$p->wo_no.'|'.$p->customer.'"><i class="fa fa-chalkboard"></i> Process
-                </button>';
-                $print='
-                    <button class="btn btn-xs bg-gradient-info cetak-work-order" title="Edit" data-id="'.$p->wo_no.'|'.$p->customer.'"><i class="fa fa-print"></i> Print
-                </button>
-                <button class="btn btn-xs bg-gradient-primary  process-work-order" title="Edit" data-id="'.$p->wo_no.'|'.$p->customer.'"><i class="fa fa-edit"></i> Edit
-                </button>
-                <button class="btn btn-xs bg-gradient-indigo process-start" title="Edit" data-id="'.$p->wo_no.'|'.$p->customer.'"><i class="fa fa-play"></i> Status
-                </button>';
-                $akses_system= empty ($p->work_order) ? $edit : $print;
+                $idb = html_escape($p->wo_no . '|' . $p->customer);
+                if (empty($p->work_order)) {
+                    $akses_system = '<button type="button" class="btn btn-sm btn-primary wo-btn process-work-order" data-id="' . $idb . '" title="Isi operasi & mekanik lalu aktifkan WO"><i class="fas fa-cogs mr-1"></i>Proses WO</button>';
+                } else {
+                    $akses_system = '<div class="wo-aksi">'
+                        . '<button type="button" class="btn btn-sm btn-success wo-btn process-start" data-id="' . $idb . '" title="Start / Pause / Complete pekerjaan"><i class="fas fa-stopwatch mr-1"></i>Status Kerja</button>'
+                        . '<button type="button" class="btn btn-sm btn-outline-primary wo-btn process-work-order" data-id="' . $idb . '" title="Tambah / hapus operasi & mekanik"><i class="fas fa-tools mr-1"></i>Operasi</button>'
+                        . '<button type="button" class="btn btn-sm btn-outline-secondary wo-btn cetak-work-order" data-id="' . $idb . '" title="Cetak Work Order"><i class="fas fa-print mr-1"></i>Cetak</button>'
+                        . '</div>';
+                }
                 $row[] = $akses_system;
                 $data[] = $row;
             }
@@ -134,6 +142,7 @@ class WorkOrder extends MY_Controller
 	{
 		$wo_no = $_POST['wo_no'];
 		$data['dataDetail'] = $this->Mod_work_order->select_operation_detail($wo_no);
+		$data['mekanik'] = $this->Mod_work_order->mekanik_per_spk($wo_no);
 		$this->load->view('service/detail_work_order', $data);
 	}
 
@@ -172,6 +181,8 @@ class WorkOrder extends MY_Controller
 
         $data['apl'] = $this->db->get("aplikasi")->row();
 		$data['dataMechanic'] = $this->Mod_work_order->select_labor_detail($idL);
+		$data['spk'] = $idL;
+		$data['op'] = $this->db->get_where('tbl_after_sales_detail_wo', array('spk' => $idL))->row();
         
 		$this->load->view('service/add_mechanic', $data);
 
@@ -235,8 +246,8 @@ class WorkOrder extends MY_Controller
         $spk = $kat[1];
         $id = $kat[0];
 
-        $id = $_POST['id'];
-        $result = $this->Mod_work_order->deleteOperation($id, $spk);
+        $spk = isset($kat[1]) ? $kat[1] : '';
+        $result = $this->Mod_work_order->deleteOperation($id, $spk, (string) $this->input->post('wo_no'));
 
         if ($result > 0) {
             $out['status'] = '';
@@ -287,55 +298,35 @@ class WorkOrder extends MY_Controller
 	{
 		$wo_no = $_POST['wo_no'];
 		$data['dataDetail'] = $this->Mod_work_order->select_operation_detail($wo_no);
+		$data['mekanik'] = $this->Mod_work_order->mekanik_per_spk($wo_no);
+		$data['wo_no'] = $wo_no;
+		$data['wo'] = $this->db->select('status, work_order')->get_where('tbl_after_sales', array('wo_no' => $wo_no))->row();
 		$this->load->view('service/detail_start_work_order', $data);
 	}
+    /* v26: waktu kerja dihitung di server dari start_date di database (bukan dari jam di browser) */
+    private function hasil_status($n, $ok, $gagal)
+    {
+        echo json_encode(array('status' => $n > 0 ? 'ok' : 'gagal', 'msg' => $n > 0 ? $ok : $gagal));
+    }
     public function StartWork()
 	{
-        $id_detail = $_POST['id_detail'];
-        $no_work_order = $_POST['no_work_order'];
-		$data['dataPo'] = $this->Mod_work_order->start_work($id_detail,$no_work_order);
+        date_default_timezone_set('Asia/Jakarta');
+        $this->hasil_status($this->Mod_work_order->start_work($this->input->post('id_detail')), 'Pekerjaan dimulai', 'Operasi sudah berjalan / selesai — muat ulang halaman.');
 	}
     public function PauseWork()
 	{
         date_default_timezone_set('Asia/Jakarta');
-        $id_detail = $_POST['id_detail'];
-        $no_work_order = $_POST['no_work_order'];
-	    $tgl_jam_sekarang  = date("Y-m-d H:i:s");
-	    $tgl_jam_mulai  = $_POST['start_date'];
-
-        $start = new DateTime($tgl_jam_mulai);
-        $end = new DateTime($tgl_jam_sekarang);
-        $interval = $start->diff($end);
-
-        $jam = $interval->format('%h');
-        $menit = $interval->format('%i');
-        $total=$jam.'.'.$menit;
-
-
-		$data['dataPo'] = $this->Mod_work_order->pause_work($id_detail,$no_work_order,$total);
+        $this->hasil_status($this->Mod_work_order->pause_work($this->input->post('id_detail')), 'Pekerjaan dijeda', 'Operasi tidak sedang berjalan — muat ulang halaman.');
 	}
     public function EndWork()
 	{
-        $id_detail = $_POST['id_detail'];
-        $no_work_order = $_POST['no_work_order'];
-        $wo_no = $_POST['wo_no'];
-	    $tgl_jam_sekarang  = date("Y-m-d H:i:s");
-	    $tgl_jam_mulai  = $_POST['start_date'];
-
-        $start = new DateTime($tgl_jam_mulai);
-        $end = new DateTime($tgl_jam_sekarang);
-        $interval = $start->diff($end);
-
-        $jam = $interval->format('%h');
-        $menit = $interval->format('%i');
-        $total=$jam.'.'.$menit;
-        
-		$data['dataPo'] = $this->Mod_work_order->end_work($id_detail,$no_work_order,$wo_no,$total);
+        date_default_timezone_set('Asia/Jakarta');
+        $this->hasil_status($this->Mod_work_order->end_work($this->input->post('id_detail')), 'Operasi selesai', 'Operasi sudah selesai — muat ulang halaman.');
 	}
     public function finishWorkOrder()
 	{
-        $wo_no = $_POST['wo_no'];
-        
+        date_default_timezone_set('Asia/Jakarta');
+        $wo_no = trim((string) $this->input->post('wo_no'));
         $result = $this->Mod_work_order->finish_work($wo_no);
          if ($result > 0) {
             $out['status'] = '';

@@ -1,0 +1,17 @@
+TOP ERP - Update v21: After Sales Report - cari nomor WO tanpa filter tanggal
+=============================================================================
+Tidak ada perubahan database.
+
+FILE YANG DIUPLOAD KE SERVER (timpa)
+  application/controllers/ReportService.php
+  application/models/service/Mod_lapservice.php        (sudah termasuk perubahan v19)
+  application/views/service/report_service/all_service.php
+
+CARA PAKAI (menu After Sales Report > Services Report)
+  - Ketik nomor WO (boleh sebagian, mis. 11026) di kotak cari daftar work order, lalu tekan Enter
+    atau klik tombol "No. WO".
+  - Pencarian dilakukan ke SEMUA tanggal; filter tanggal, status, jenis, SA & customer diabaikan.
+  - Judul daftar menampilkan "Hasil cari No. WO ... · semua tanggal" dengan tombol "× hapus" untuk
+    kembali ke filter tanggal biasa.
+  - Mengetik tanpa Enter tetap menyaring cepat daftar yang sedang tampil (seperti sebelumnya).
+  - Cetak daftar / Excel dari halaman hasil cari ikut memakai hasil pencarian tersebut.

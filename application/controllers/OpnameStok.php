@@ -25,7 +25,7 @@ class OpnameStok extends MY_Controller
             'status' => $st, 'set' => $this->Mod_whutil->setting(), 'kategori' => $this->Mod_lapgudang->kategori_list(),
             'kelompok' => $this->db->distinct()->select('kelompok')->where("kelompok <> ''", null, false)->order_by('kelompok')->get('tbl_wh_barang')->result(),
             'lok_user' => Mod_lapgudang::lok((string) $this->session->userdata('lokasi')), 'admin' => $this->admin(),
-            'akun' => $this->db->table_exists('tbl_acc_akun') ? $this->db->select('kode_akun, nama_akun')->order_by('kode_akun')->get('tbl_acc_akun')->result() : array(),
+            'akun' => $this->db->table_exists('tbl_acc_akun') ? $this->db->select('kode_akun, nama_akun')->where('is_active <>', 'N')->order_by('kode_akun')->get('tbl_acc_akun')->result() : array(),
             'bisa_tambah' => $this->boleh('add'));
         $this->template->load('layoutbackend', 'warehouse/opname/index', $data);
     }

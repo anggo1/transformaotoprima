@@ -1,0 +1,16 @@
+TOP ERP - Update v29b: perbaikan layar berkedip di proses Part Request
+======================================================================
+Penyebab: daftar karyawan (mekanik / foreman) dibuka sebagai modal di dalam modal Part Request. Saat modal kecil
+ditutup, Bootstrap menghapus status "modal terbuka" dari halaman sehingga modal Part Request tidak bisa di-scroll
+dan halaman di belakangnya ikut bergerak / berkedip.
+
+Perbaikan:
+  1. Pilih mekanik / petugas & foreman sekarang langsung di dalam form (daftar + kotak cari muncul di bawah kolom),
+     tidak lagi membuka modal kedua.
+  2. Perbaikan umum untuk semua modal bertumpuk (mis. daftar part "Cari!"): status modal terbuka dipasang kembali.
+
+UPLOAD (timpa), tanpa perubahan database:
+  application/views/service/modals/modal_tambah_part_request.php
+  application/views/templates/menu.php          (memaksa browser memuat top-dropdown.js versi baru)
+  assets/js/top-dropdown.js
+Setelah upload, tekan Ctrl+F5 sekali di browser.

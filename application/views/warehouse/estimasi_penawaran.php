@@ -32,7 +32,9 @@
 						$tahun = substr($date, 0, 2);
 						$bulan = substr($date, 3, 2);
 						$kode_po  = $tahun.'-'.$bulan.sprintf("%03s", $noUrut);
-						$kode_ref = 'SP/TOP/'.$bulan.'/'.$tahun.'/'.sprintf("%03s", $noUrut);
+						// v28: pratinjau nomor; nomor final dibuat server saat simpan (urut bulanan per lokasi)
+						$ci_kons->load->library('gudang');
+						$kode_ref = $ci_kons->gudang->nomor_penawaran('SP');
 						?>
                             <form id="formPo" name="formPo" method="POST">
                                 <div class="row">
@@ -148,6 +150,32 @@
                                 </div>
 
 
+                                <div class="row">
+                                    <div class="col-6">
+                                        <label class="col-form-label">Use On (Service Appointment)</label>
+                                        <div class="input-group">
+                                            <input type="text" name="use_on" id="use_on" class="form-control" placeholder="Pilih WO / appointment unit pemakai part" readonly>
+                                            <div class="input-group-append">
+                                                <button type="button" class="btn btn-info" data-toggle="modal" data-target="#modal_appointment"><i class="fas fa-search"></i> Pilih</button>
+                                                <button type="button" class="btn btn-outline-secondary" id="ep-lepas-use" title="Lepas"><i class="fas fa-times"></i></button>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">Data kendaraan (No Reg, VIN, tipe, km, dll.) terisi dari Service Appointment.</small>
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="col-form-label">Jenis harga (DNP DCVI)</label>
+                                        <select name="jenis_harga" id="jenis_harga" class="form-control" title="Dasar modal/DNP: diskon DCVI Reguler, VOR atau Courier (diisi di Material & Sparepart)">
+                                            <option value="REG">Reguler</option>
+                                            <option value="VOR">VOR</option>
+                                            <option value="COUR">Courier</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-3">
+                                        <label class="col-form-label">Potongan DP</label>
+                                        <input type="text" name="potongan_dp" id="potongan_dp" value="0" onkeyup="formatNumber(this)" onchange="formatNumber(this);"
+                                            class="form-control" style="text-align:right">
+                                    </div>
+                                </div>
                                 <div class="ep-diskon border rounded p-2 my-2" style="background:#f8fafc">
                                     <div class="d-flex flex-wrap align-items-center" style="gap:.75rem">
                                         <b><i class="fas fa-percent text-success"></i> Diskon</b>
@@ -156,6 +184,20 @@
                                         <button type="button" class="btn btn-sm btn-success" id="ep-terapkan"><i class="fas fa-sync-alt"></i> Terapkan diskon</button>
                                     </div>
                                     <div class="small text-muted mt-1">Pilih customer lalu centang diskon yang dipakai (boleh keduanya, dihitung bertingkat). Diskon yang diubah manual pada tabel tidak ditimpa.</div>
+                                </div>
+                                <div class="border rounded p-2 my-2 small" style="background:#fffdf5">
+                                    <b><i class="fas fa-tags text-warning"></i> Aturan harga jual</b> &mdash;
+                                    part <b>READY</b> (stok <?php echo html_escape($this->session->userdata('lokasi')); ?> ada) = DNP (sesuai jenis harga Reguler / VOR / Courier) + margin
+                                    <?php if (!empty($bolehMargin)): ?>
+                                        <span class="d-inline-flex align-items-center" style="gap:4px">
+                                            <input type="text" id="ep-margin" value="<?php echo (float) $marginPart + 0; ?>" class="form-control form-control-sm text-right" style="width:70px">%
+                                            <button type="button" class="btn btn-sm btn-warning" id="ep-simpan-margin">Simpan</button>
+                                        </span>
+                                    <?php else: ?>
+                                        <b><?php echo (float) $marginPart + 0; ?>%</b>
+                                    <?php endif; ?>
+                                    (maks. Price List); part <b>INDENT</b> = Price List. Diskon dihitung dari harga jual dan tidak boleh membuat harga di bawah DNP.
+                                    Di tabel: kolom <b>Margin</b> (%) dan <b>Net Price</b> bisa diubah per part (klik, ketik, Enter); <b>Diskon DCVI</b> = selisih Price List ke DNP.
                                 </div>
                                 <input type="hidden" name="id_estimasi_penawaran" id="id_estimasi_penawaran"
                                     value="<?php echo $kode_po ?>" class="form-control">
@@ -232,7 +274,8 @@
                                                 <th>Nama Part</th>
                                                 <th>Satuan</th>
                                                 <th>Stok</th>
-                                                <th>Harga</th>
+                                                <th>Harga Jual</th>
+                                                <th>Status</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -246,6 +289,15 @@
                 </div>
             </div>
 </section>
+<div class="modal fade" id="modal_appointment" role="dialog">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Pilih Service Appointment / WO (Use On)</h5>
+                <button type="button" class="close" data-dismiss="modal">&times;</button></div>
+            <div class="modal-body"><div id="data-appointment"></div></div>
+        </div>
+    </div>
+</div>
 <?php show_my_confirm('hapusDetail', 'hapus-detail', 'Hapus Data PO Ini?', 'Ya, Hapus Data Ini', 'Batal Hapus data'); ?>
 
 </section><!-- /.modal-content -->
@@ -309,19 +361,7 @@ $(document).ready(function() {
         var harga_baru = data[5];
         var tgl_estimasi_penawaran = document.formPo.tgl_estimasi_penawaran.value;
         var id_estimasi_penawaran = document.formPo.id_estimasi_penawaran.value;
-        $.ajax({
-            method: 'POST',
-            url: '<?php echo base_url('EstimasiPenawaran/prosesDetailPo'); ?>',
-            data: "tgl_estimasi_penawaran=" + tgl_estimasi_penawaran +
-                "&id_estimasi_penawaran=" + id_estimasi_penawaran +
-                "&id_part=" + id_part +
-                "&no_part=" + no_part +
-                "&nama_part=" + nama_part +
-                "&satuan=" + satuan +
-                "&stok=" + stok +
-                "&harga_baru=" + harga_baru
-        }).done(function () { if ($('#ep-disc-cus').is(':checked') || $('#ep-disc-grp').is(':checked')) window.epTerapkanDiskon(true); })
-        tampilDetail();
+        epTambahPart(no_part);
         document.getElementById("simpan").hidden = false;
         $('#modal_form').modal('hide');
         tampilDetail();
@@ -352,24 +392,59 @@ function selectPart(id_part, no_part, nama_part, satuan, stok, harga_baru) {
     var tgl_estimasi_penawaran = document.formPo.tgl_estimasi_penawaran.value;
     var id_estimasi_penawaran = document.formPo.id_estimasi_penawaran.value;
 
-    $.ajax({
-        method: 'POST',
-        url: '<?php echo base_url('EstimasiPenawaran/prosesDetailPo'); ?>',
-        data: "tgl_estimasi_penawaran=" + tgl_estimasi_penawaran +
-            "&id_estimasi_penawaran=" + id_estimasi_penawaran +
-            "&id_part=" + id_part +
-            "&no_part=" + no_part +
-            "&nama_part=" + nama_part +
-            "&satuan=" + satuan +
-            "&stok=" + stok +
-            "&harga_baru=" + harga_baru
-    }).done(function () { if ($('#ep-disc-cus').is(':checked') || $('#ep-disc-grp').is(':checked')) window.epTerapkanDiskon(true); })
-
-    tampilDetail(id_estimasi_penawaran);
+    epTambahPart(no_part);
 
     $('#modal_form').modal('hide');
 
 }
+
+/* tambah part: harga ditentukan server (READY = DNP + margin, INDENT = Price List) */
+function epTambahPart(no_part) {
+    $.post('<?php echo base_url('EstimasiPenawaran/prosesDetailPo'); ?>', {
+        id_estimasi_penawaran: document.formPo.id_estimasi_penawaran.value,
+        no_part: no_part,
+        jenis_harga: $('#jenis_harga').val()
+    }, function (o) {
+        if (o && o.status === false) Swal.fire({ icon: 'error', title: o.pesan });
+        if ($('#ep-disc-cus').is(':checked') || $('#ep-disc-grp').is(':checked')) window.epTerapkanDiskon(true);
+        else tampilDetail();
+    }, 'json');
+}
+/* jenis harga Reguler / VOR / Courier: bawaan part baru; bila sudah ada part, tawarkan ganti semua */
+$('#jenis_harga').on('change', function () {
+    var j = $(this).val(), nama = $(this).find('option:selected').text();
+    if (!$('#data-po .ep-jenis').length) return;
+    Swal.fire({ icon: 'question', title: 'Ganti semua part ke harga ' + nama + '?', text: 'DNP & harga jual part yang sudah ada dihitung ulang (harga yang diubah manual tetap).', showCancelButton: true, confirmButtonText: 'Ya, ganti semua', cancelButtonText: 'Hanya part baru' })
+        .then(function (r) {
+            if (!(r.isConfirmed || r.value)) return;
+            $.post('<?php echo base_url('EstimasiPenawaran/gantiJenisSemua'); ?>', { id_estimasi_penawaran: document.formPo.id_estimasi_penawaran.value, jenis: j }, function (o) {
+                if (o.pesan) Swal.fire({ icon: 'warning', title: 'Sebagian part memakai Reguler', text: o.pesan });
+                tampilDetail();
+            }, 'json');
+        });
+});
+$(document).on('click', '#ep-simpan-margin', function () {
+    $.post('<?php echo base_url('EstimasiPenawaran/simpanMargin'); ?>', { margin: $('#ep-margin').val() }, function (o) {
+        Swal.fire({ icon: o.status ? 'success' : 'error', title: o.pesan, timer: o.status ? 1800 : undefined, showConfirmButton: !o.status });
+        if (o.status) $('#ep-margin').val(o.margin);
+    }, 'json');
+});
+
+/* Use On: ikat penawaran ke Service Appointment, data kendaraan terisi otomatis */
+$('#modal_appointment').on('show.bs.modal', function () {
+    $('#data-appointment').html('<i class="fa fa-spinner fa-spin"></i> Memuat...')
+        .load('<?php echo base_url('EstimasiPenawaran/daftarAppointment'); ?>?customer=' + encodeURIComponent($('#id_customer').val() || ''));
+});
+$(document).on('click', '.pilih-appointment', function () {
+    $.getJSON('<?php echo base_url('EstimasiPenawaran/infoAppointment'); ?>', { wo_no: $(this).data('wo') }, function (o) {
+        if (!o.status) { Swal.fire({ icon: 'error', title: o.pesan }); return; }
+        $('#use_on').val(o.wo_no);
+        $.each(['no_reg', 'no_vin', 'sales_design', 'date_received', 'millage', 'engine_no', 'received_by', 'last_km', 'date_of_regis'], function (i, f) { if (o[f]) $('#' + f).val(o[f]); });
+        if (o.customer && !$('#id_customer').val()) $('#id_customer').val(o.customer).trigger('change');
+        $('#modal_appointment').modal('hide');
+    });
+});
+$('#ep-lepas-use').on('click', function () { $('#use_on').val(''); });
 
 function next(dataPo, dataRef) {
     document.getElementById('id_estimasi_penawaran').value = dataPo;

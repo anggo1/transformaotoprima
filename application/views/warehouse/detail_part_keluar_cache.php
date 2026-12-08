@@ -15,7 +15,7 @@
             <th>Satuan</th>
             <th>Stok</th>
             <th>Harga Satuan</th>
-            <th>Qty Masuk</th>
+            <th>Qty Keluar</th>
             <th>Total</th>
         </tr>
     </thead>
@@ -44,7 +44,7 @@
             <td><?php echo $s->nama_part; ?></td>
             <td><?php echo $s->satuan; ?></td>
             <td><?php echo $stok; ?></td>
-            <td><?php echo nf($harga); ?></td>
+            <td><?php echo nf(empty($s->hrg_part) ? $harga : $s->hrg_part); ?></td>
             <td><?php echo $s->jumlah ?></td>
             <td><?php if(empty($s->hrg_part)) { echo nf($harga * $s->jumlah);}else{ echo nf($s->hrg_part * $s->jumlah);}  ?></td>
         </tr>

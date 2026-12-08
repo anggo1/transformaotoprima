@@ -544,6 +544,13 @@ class Mod_lapgudang extends CI_Model
         $nilaiPo = 0; foreach ($po['AP'] as $r) $nilaiPo += $r->nilai;
         $pk = $this->pemakaian(date('Y-m-d', strtotime('-89 day')), $kini, '');
         return array('lokasi' => $lok, 'bulan' => $m, 'harian' => $harian, 'po_ap' => count($po['AP']), 'po_ap_nilai' => $nilaiPo, 'po_ar' => count($po['AR']),
-            'top' => array_slice($pk['part'], 0, 8, true), 'jenis' => $pk['jenis'], 'item' => count($B));
+            'top' => array_slice($pk['part'], 0, 8, true), 'top_qty' => self::urut_qty($pk['part'], 10), 'jenis' => $pk['jenis'], 'item' => count($B));
+    }
+
+    /** v19: barang diurutkan berdasarkan qty keluar terbanyak */
+    public static function urut_qty(array $part, $n)
+    {
+        uasort($part, function ($x, $y) { return $y['qty'] <=> $x['qty']; });
+        return array_slice($part, 0, $n, true);
     }
 }

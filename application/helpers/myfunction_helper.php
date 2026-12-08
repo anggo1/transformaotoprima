@@ -361,3 +361,19 @@ if (! function_exists('nf_qty')) {
 		return $n < 0 ? '<span class="acc-neg">' . $s . '</span>' : $s;
 	}
 }
+
+if ( ! function_exists('rp_akt')) {
+	/**
+	 * Format rupiah akuntansi (v19): "Rp." rata kiri, angka rata kanan dalam satu sel.
+	 * Contoh: rp_akt(1905215) -> Rp.      1.905.215 ; nilai minus dalam kurung.
+	 */
+	function rp_akt($n, $dec = 0, $kosong = '')
+	{
+		if ($n === null || $n === '') return $kosong;
+		if ( ! is_int($n) && ! is_float($n)) { $n = str_replace(',', '', trim((string) $n)); $n = is_numeric($n) ? (float) $n : 0; }
+		$n = (float) $n;
+		$a = number_format(abs($n), (int) $dec, ',', '.');
+		if ($n < 0) $a = '(' . $a . ')';
+		return '<span class="rp-akt" style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap;width:100%"><span>Rp.</span><span>' . $a . '</span></span>';
+	}
+}

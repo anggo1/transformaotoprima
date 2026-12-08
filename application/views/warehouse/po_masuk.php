@@ -104,6 +104,18 @@
                             <button type="button" class="btn btn-xl bg-gradient-success" id="tambah-part" onclick="panggilPart()"
                                 title="Add Part" data-toggle="modal" data-target="#modal_form"><i
                                     class="fas fa-plus"></i> Tambah Barang PO</button>
+                            <button type="button" class="btn btn-xl btn-info" id="ambil-penawaran" data-toggle="modal" data-target="#modal_penawaran"
+                                title="Isi part, qty & harga dari estimasi penawaran"><i class="fas fa-file-import"></i> Ambil dari Penawaran</button>
+                            <div class="small text-muted mt-1">Harga otomatis: part READY = DNP + margin, INDENT = Price List. Klik kolom Harga untuk menyesuaikan dengan harga di PO customer.</div>
+                            <div class="modal fade" id="modal_penawaran" role="dialog">
+                                <div class="modal-dialog modal-xl">
+                                    <div class="modal-content">
+                                        <div class="modal-header"><h5 class="modal-title">Pilih Estimasi Penawaran</h5>
+                                            <button type="button" class="close" data-dismiss="modal">&times;</button></div>
+                                        <div class="modal-body"><div id="data-penawaran"></div></div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div class="modal fade" id="modal_form" role="dialog">
@@ -122,7 +134,8 @@
                                                             <th>Nama Part</th>
                                                             <th>Satuan</th>
                                                             <th>Stok</th>
-                                                            <th>Harga</th>
+                                                            <th>Harga Jual</th>
+                                                            <th>Status</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -184,7 +197,7 @@ $('#tgl_po_masuk,#tgl_awal,#tgl_akhir').datetimepicker({
 
 			// Load data for the table's content from an Ajax source
 			"ajax": {
-				"url": "<?php echo site_url('Part_keluar/ajax_list') ?>",
+				"url": "<?php echo site_url('PoMasuk/ajax_list') ?>",
 				"type": "POST"
 			},
 			"columnDefs": [{
@@ -208,19 +221,7 @@ $('#tgl_po_masuk,#tgl_awal,#tgl_akhir').datetimepicker({
 		var harga_baru	= data[5];
 		var tgl_po_masuk = document.formPo.tgl_po_masuk.value;
 		var id_po_masuk = document.formPo.id_po_masuk.value;
-				$.ajax({
-				method: 'POST',
-				url: '<?php echo base_url('PoMasuk/prosesDetailPo'); ?>',
-				data:
-				"tgl_po_masuk=" + tgl_po_masuk +
-                "&id_po_masuk=" + id_po_masuk +
-                "&id_part=" + id_part +
-                "&no_part=" + no_part +
-                "&nama_part=" + nama_part +
-                "&satuan=" + satuan +
-                "&stok=" + stok +
-                "&harga_baru=" + harga_baru
-			})
+				pmTambahPart(no_part);
 			//tampilDetail();
 		$('#modal_form').modal('hide');
 			tampilDetail();
@@ -238,24 +239,32 @@ function selectPart(id_part, no_part, nama_part, satuan, stok, harga_baru) {
     var tgl_po_masuk = document.formPo.tgl_po_masuk.value;
     var id_po_masuk = document.formPo.id_po_masuk.value;
 
-    $.ajax({
-        method: 'POST',
-		url: '<?php echo base_url('PoMasuk/prosesDetailPo'); ?>',
-            data: "tgl_po_masuk=" + tgl_po_masuk +
-                "&id_po_masuk=" + id_po_masuk +
-                "&id_part=" + id_part +
-                "&no_part=" + no_part +
-                "&nama_part=" + nama_part +
-                "&satuan=" + satuan +
-                "&stok=" + stok +
-                "&harga_baru=" + harga_baru
-    })
+    pmTambahPart(no_part);
 
 	tampilDetail(id_po_masuk);
 
     $('#modal_form').modal('hide');
 
 }
+
+function pmTambahPart(no_part) {
+    $.post('<?php echo base_url('PoMasuk/prosesDetailPo'); ?>', { id_po_masuk: document.formPo.id_po_masuk.value, no_part: no_part }, function (o) {
+        if (o && o.status === false) Swal.fire({ icon: 'error', title: o.pesan });
+        tampilDetail();
+    }, 'json');
+}
+$('#modal_penawaran').on('show.bs.modal', function () {
+    $('#data-penawaran').html('<i class="fa fa-spinner fa-spin"></i> Memuat...').load('<?php echo site_url('GudangBantu/daftarPenawaran'); ?>');
+});
+$(document).on('click', '.pilih-penawaran', function () {
+    $.post('<?php echo base_url('PoMasuk/ambilPenawaran'); ?>', { id_po_masuk: document.formPo.id_po_masuk.value, id_penawaran: $(this).data('id') }, function (o) {
+        if (o.customer && !$('#customer').val()) $('#customer').val(o.customer).trigger('change');
+        if (o.no_penawaran && !$('#keterangan').val()) $('#keterangan').val('Penawaran ' + o.no_penawaran);
+        $('#modal_penawaran').modal('hide');
+        if (o.pesan) Swal.fire({ icon: o.status ? 'warning' : 'error', title: o.pesan });
+        tampilDetail();
+    }, 'json');
+});
 
 function next(dataPo, dataRef) {
     document.getElementById('id_po_masuk').value = dataPo;

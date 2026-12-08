@@ -212,6 +212,13 @@ class Mod_part_request extends CI_Model
         pembuat  ='".$this->db->escape_str((string) $data['pembuat'])."'";
 
 		$this->db->query($sql);
+        // v29: foreman diisi manual saat proses part request (tanpa persetujuan)
+        $idReq = (int) $this->db->insert_id();
+        if (isset($data['foreman']) && $idReq) {
+            if ( ! $this->db->field_exists('foreman_oleh', 'tbl_after_sales_part_request'))
+                $this->db->query("ALTER TABLE tbl_after_sales_part_request ADD COLUMN foreman_oleh varchar(50) NOT NULL DEFAULT '', ADD COLUMN foreman_pada datetime NULL DEFAULT NULL");
+            $this->db->where('id_request', $idReq)->update('tbl_after_sales_part_request', array('foreman_oleh' => mb_substr(trim(str_replace('&nbsp;', ' ', (string) $data['foreman'])), 0, 50)));
+        }
 
         $sql2 = "UPDATE tbl_after_sales SET
         part_request     ='Y'

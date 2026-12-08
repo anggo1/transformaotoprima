@@ -3,7 +3,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 /**
  * Kerangka report gudang v14 — dipakai controller ReportWhPo, ReportWhPoMasuk, ReportWhPartorder,
- * ReportWhPenawaran, ReportWhPerbarang, ReportWhMasuk, ReportWhKeluar, ReportWhReturn.
+ * ReportWhPenawaran, ReportWhPerbarang, ReportWhMasuk, ReportWhKeluar, ReportWhReturn, ReportWhDokumen (v18).
  * Controller cukup: `use Lapwh_report;` + `protected $rep = '...';`
  * Report hanya membaca data (tidak ada tombol hapus); perubahan dilakukan di menu transaksinya.
  */
@@ -83,6 +83,19 @@ trait Lapwh_report
                 'detail' => $detSimple,
                 'rekap' => array('jenis' => 'Per jenis', 'kontak' => 'Per tujuan / customer', 'divisi' => 'Per divisi', 'lokasi' => 'Per gudang', 'bulan' => 'Per bulan'), 'jumlah' => array('item', 'qty', 'nilai'), 'menu' => 'Part_keluar',
                 'catatan' => 'Menggabungkan Part Keluar umum/PK, Part Keluar PO customer dan Part Keluar WO. "Antar gudang" dikenali dari tujuan berisi "oper stock".'),
+            'dokumen' => array('judul' => 'Dokumen & Cetak Ulang Gudang', 'kontak' => '',
+                'status' => array('Surat Jalan Non PO' => 'Surat Jalan Non PO / barang keluar umum', 'Surat Jalan PO' => 'Surat Jalan PO customer', 'Surat Jalan WO' => 'Surat Jalan WO service',
+                    'Estimasi Penawaran' => 'Estimasi Penawaran', 'PO Masuk' => 'PO Masuk (customer)', 'Purchase Order' => 'Purchase Order (supplier)', 'Part Order' => 'Part Order',
+                    'Penerimaan Barang' => 'Penerimaan Barang', 'Barang Return' => 'Barang Return'),
+                'kolom' => array(array('no', 'No. dokumen', 'b'), array('jenis', 'Jenis dokumen', 'st'), array('tgl', 'Tanggal', 'tgl'), array('kontak', 'Customer / supplier / tujuan', 'txt'),
+                    array('lokasi', 'Gudang', 'lok'), array('sj', 'No. Surat Jalan', 'b'), array('ref', 'Referensi', 'sub'), array('item', 'Item', 'num'), array('qty', 'Qty', 'num'), array('nilai', 'Nilai', 'rp'),
+                    array('pembuat', 'Pembuat', 'sub'), array('cek', 'Perlu dicek', 'cek')),
+                'kartu' => array(array('Dokumen', 'count', ''), array('Surat jalan', 'countif', 'grup', array('SJ')), array('Penawaran', 'countif', 'jenis', array('Estimasi Penawaran')),
+                    array('PO masuk', 'countif', 'jenis', array('PO Masuk')), array('Penerimaan', 'countif', 'grup', array('MASUK')), array('Perlu dicek', 'countif', 'cek', '*')),
+                'detail' => $detSimple,
+                'rekap' => array('jenis' => 'Per jenis dokumen', 'kontak' => 'Per customer / supplier', 'bulan' => 'Per bulan', 'pembuat' => 'Per pembuat', 'lokasi' => 'Per gudang'),
+                'jumlah' => array('item', 'qty', 'nilai'), 'menu' => 'Part_keluar',
+                'catatan' => 'Semua dokumen gudang (surat jalan WO / PO / Non PO, penawaran, PO masuk, PO & part order ke supplier, penerimaan, return). Tombol di kolom Cetak membuka cetakan dokumen aslinya untuk dicetak ulang. "Perlu dicek": surat jalan tanpa nomor atau nomor SJ dipakai lebih dari satu dokumen.'),
         );
         return $D[$this->rep];
     }
@@ -91,7 +104,7 @@ trait Lapwh_report
     {
         $g = function ($k) use ($src) { return trim((string) $this->input->$src($k)); };
         // dokumen pesanan (PO, part order, PO masuk) bawaan 12 bulan agar pesanan lama yang belum lengkap tetap terlihat
-        $bulan = in_array($this->rep, array('po', 'part_order', 'po_masuk'), true) ? 11 : 2;
+        $bulan = in_array($this->rep, array('po', 'part_order', 'po_masuk'), true) ? 11 : ($this->rep === 'dokumen' ? 0 : 2);
         $dari = preg_match('/^\d{4}-\d{2}-\d{2}$/', $g('dari')) ? $g('dari') : date('Y-m-01', strtotime('-' . $bulan . ' months'));
         $sampai = preg_match('/^\d{4}-\d{2}-\d{2}$/', $g('sampai')) ? $g('sampai') : date('Y-m-d');
         if ($dari > $sampai) list($dari, $sampai) = array($sampai, $dari);
@@ -113,6 +126,8 @@ trait Lapwh_report
         $f = $this->filter(); $d = $this->def();
         $rows = $this->Mod_lapwh->data($this->rep, $f);
         $rekap = array(); foreach ($d['rekap'] as $k => $lbl) $rekap[$k] = Mod_lapwh::rekap($rows, $k, $d['jumlah']);
+        // tombol cetak ulang per dokumen
+        foreach ($rows as $i => $r) $rows[$i]['cetak'] = $this->Mod_lapwh->cetak($this->rep, $r);
         $this->json(array('status' => true, 'rows' => $rows, 'rekap' => $rekap));
     }
 

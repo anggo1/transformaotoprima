@@ -1,0 +1,80 @@
+TOP ERP - Update v15: Daftar Akun baru (DAFTAR_AKUN_TOP.xlsx) + penyesuaian seluruh program
+==========================================================================================
+Syarat: migrasi_v2_akuntansi.sql sudah pernah dijalankan.
+
+FILE YANG DIUPLOAD KE SERVER (timpa)
+  application/libraries/Akuntansi.php
+  application/models/accounting/Mod_saldo.php
+  application/models/accounting/Mod_bukubesar.php
+  application/models/accounting/Mod_jurnal.php
+  application/models/accounting/Mod_acctrx.php
+  application/models/marketing_model/Mod_penjualan_unit.php
+  application/controllers/LaporanSales.php
+  application/controllers/OpnameStok.php
+  application/views/accounting/data_akun.php
+
+DATABASE (jalankan berurutan di phpMyAdmin server, setelah Export/backup)
+  1. database/migrasi_v15_daftar_akun.sql
+  2. Buka tabel tbl_acc_peta_akun_v15 -> periksa kolom kode_baru (usulan akun lama -> akun baru),
+     ubah bila kurang tepat, isi yang masih kosong.
+  3. database/migrasi_v15b_pindah_transaksi_akun_lama.sql
+     (boleh dijalankan ulang setelah peta dilengkapi)
+
+APA YANG BERUBAH
+A. Daftar akun
+   - 186 akun dari Excel (kode xx.xx.xx). Tipe Accurate -> tipe sistem:
+     BANK=Kas & Bank, AREC=Piutang, INTR=Persediaan, OCAS=Aset Lancar Lain, FASS=Aset Tetap,
+     DEPR=Akumulasi Penyusutan, APAY=Hutang Usaha, OCLY=Liabilitas Jk. Pendek, LTLY=Liabilitas Jk. Panjang,
+     EQTY=Ekuitas, REVE=Pendapatan, COGS=Beban Pokok, EXPS=Beban, OINC=Pendapatan Lain-lain
+   - 70.10.04 B. PPh dan 70.20.00 B. Pajak PP 46 -> "Beban Pajak Penghasilan" (agar menu Perpajakan
+     dan Laba Rugi sebelum/sesudah pajak bekerja)
+   - Akun lama: yang tidak pernah dipakai dihapus, yang masih dipakai dinonaktifkan (v15),
+     lalu transaksinya dipindah ke akun baru dan akun lamanya dihapus (v15b).
+
+B. Data yang ikut disesuaikan (v15b)
+   Jurnal umum, saldo awal, kas & bank, faktur piutang/hutang + rinciannya, pelunasan, aset tetap,
+   anggaran (digabung bila beberapa akun lama -> satu akun baru), setoran pajak, koreksi fiskal,
+   pembayaran penjualan unit, akun customer & supplier. Nama akun di jurnal ikut diperbarui.
+   Cadangan otomatis: tabel *_bak_v15 dan *_bak_v15b.
+
+C. Pengaturan akun otomatis -> akun baru
+   Laba ditahan 45.02.00 | Piutang 10.08.21 | Hutang 40.02.00 | Pendapatan bawaan 50.00.01
+   Beban bawaan 70.02.01 | PPN Keluaran & Hutang PPN 40.05.05 | PPN Masukan 10.10.05
+   PPh 22/23/25 dibayar dimuka 10.10.02/03/04 | Hutang PPh 21/23/4(2)/29 40.05.01/03/04/06
+   Beban PPh Badan 70.10.04 | Beban PPh Final 70.20.00 | Akumulasi/beban susut 22.11.03 / 70.13.02
+   Laba pelepasan aset 70.31.00 | Stock opname: persediaan 10.09.02, selisih 65.02.00
+   Penjualan Unit: pendapatan 50.00.01, BBN 40.02.07, fee/komisi 70.17.00, hutang fee 40.03.00, kas 10.03.01
+
+D. Perbaikan program
+   - Saldo Awal: nomor dokumen sebelumnya = kode akun + 5 digit di kolom 10 karakter -> dengan kode
+     xx.xx.xx nomor terpotong/gagal. Sekarang KODEAKUN-0001, kolom dilebarkan ke 40.
+   - Kolom akun customer/supplier dilebarkan (kode 25, nama 100 karakter) - nama akun baru lebih panjang.
+   - Jurnal otomatis menolak akun nonaktif (akun lama) dengan pesan jelas, agar tidak ada transaksi
+     baru yang masuk ke akun lama. Jurnal penutup tetap boleh.
+   - Pilihan akun di Jurnal Umum, Saldo Awal, Buku Besar lama dan Stock Opname hanya menampilkan akun aktif.
+   - Penjualan Unit & Laporan Penjualan Sales: kode bawaan lama (413, 215, 216, 528, 112, 114, 2191)
+     diganti kode baru; modul tidak lagi membuat akun sendiri bila akunnya sudah ada.
+   - Pelepasan aset: pesan jelas bila akun laba/rugi pelepasan belum diatur.
+   - Daftar Akun: akun nonaktif ditampilkan paling bawah.
+   - Tipe akun otomatis mengenali format xx.xx.xx.
+
+PERLU KEPUTUSAN / DICEK
+1. Akun lama tanpa padanan (contoh di data uji: 113 Penyertaan, 131 Biaya Pendirian, 531 Biaya Lain-lain):
+   isi kode_baru di tbl_acc_peta_akun_v15, atau tambahkan akunnya dulu di Daftar Akun.
+2. Daftar akun belum punya: Beban Lain-lain (rugi pelepasan aset, rugi selisih kurs, dll.),
+   Aset Lain-lain, dan Laba Tahun Berjalan (opsional - laba berjalan dihitung otomatis di Neraca).
+   Disarankan menambah: 70.32.00 "B. Lain-lain" tipe Beban Lain-lain, lalu isi di Akun bawaan
+   "Rugi pelepasan aset".
+3. 10.06.00 KMK - BRI bertipe Kas/Bank (sesuai Excel): saldo pinjaman tampil sebagai saldo bank minus.
+   Bila ingin tampil sebagai hutang di Neraca, ubah tipenya ke Liabilitas Jangka Pendek.
+4. Akun piutang bawaan 10.08.21 (Piutang Truck - Chasis) dipakai faktur penjualan & penjualan unit.
+   Ganti di Akun bawaan bila perlu (mis. per jenis penjualan dipilih manual di faktur).
+5. Pemindahan transaksi lama mengubah laporan periode lama ke nama akun baru (total tidak berubah).
+   Bila data lama hanya data uji coba, sebaiknya dikosongkan dan mulai dengan saldo awal resmi.
+
+UPDATE 7 DES 2026 - SUDAH DIJALANKAN DI LOKAL & SERVER (database/migrasi_v15c_lengkapi_akun.sql)
+- Akun tambahan (tidak ada di Excel): 12.01.00 Penyertaan, 12.02.00 Biaya Pendirian Perusahaan
+  (Aset Lainnya), 70.32.00 B. Lain-lain (Beban Lain-lain)
+- 113 -> 12.01.00, 131 -> 12.02.00, 531 -> 70.32.00; 526 (jurnal lama Biaya Pemeliharaan) -> 70.07.00
+- Akun rugi pelepasan aset = 70.32.00
+- Hasil: 189 akun aktif, 0 akun lama, jurnal seimbang; lokal = server

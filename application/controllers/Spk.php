@@ -273,6 +273,11 @@ public function showPart()
 				'user'   	=> $data['user']
 			);
 				$data['dataPo'] = $this->db->insert('tbl_mk_spk', $data);
+				// v28: SPK baru otomatis menjadi data Penjualan Unit (harga & piutang) untuk invoice unit
+				$idSpkBaru = (int) $this->db->insert_id();
+				if ($idSpkBaru && is_file(APPPATH . 'models/accounting/Mod_invoice.php')) {
+					try { $this->load->model('accounting/Mod_invoice', 'inv'); $this->inv->dari_spk($idSpkBaru); } catch (\Throwable $ex) { log_message('error', 'SPK->penjualan: ' . $ex->getMessage()); }
+				}
 				$data 	= $this->input->post();
 				
 			if ($result > 0) {

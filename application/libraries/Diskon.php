@@ -304,6 +304,8 @@ class Diskon
         $hp = array(); foreach ($rows as $r) if ($r->validasi_jenis !== 'S') $hp[trim($r->no_part)] = (float) $r->harga;
         $grp = $pakaiGrp ? $this->persen_group($hp, $tgl) : array();
         $ciw = isset(self::$KOLOM_TARIF[$wo->status_service]) ? $wo->status_service : 'C';
+        // FSP: WO free service / warranty -> harga part otomatis = DNP gudang (diskon sebesar selisih price list ke DNP)
+        $fsp = self::wo_fsp($wo);
         $n = 0;
         foreach ($rows as $r) {
             $jasa = $r->validasi_jenis === 'S';
@@ -311,6 +313,10 @@ class Diskon
             if ($jasa && $refreshJasa && $wo->status !== 'F') { $t = $this->tarif_jasa($r->no_part, $ciw, $r->nama_part, 0, $r->jumlah); if ($t !== null) $harga = $t; }
             if (($r->diskon_sumber ?? '') === 'MANUAL') $list = array($this->diskon_manual($r));
             elseif ($jasa) $list = array($cus['jasa']);
+            elseif ($fsp && ($dnp = $this->dnp_part($r->no_part)) > 0) {
+                if ($harga <= 0) $harga = $dnp;
+                $list = $harga > $dnp ? array(array('t' => 'N', 'v' => $harga - $dnp, 'src' => 'DNP')) : array();
+            }
             else $list = array($cus['part'], $grp[trim($r->no_part)] ?? null);
             $net = $this->simpan_baris('tbl_af_detail_estimasi_penawaran', $r, $harga, $list);
             if ($jasa && $r->spk !== '')
@@ -319,6 +325,21 @@ class Diskon
         }
         $this->refresh_total_service($wo_no);
         return $n;
+    }
+
+    /** WO free service / warranty (FSP): harga part mengikuti DNP gudang */
+    public static function wo_fsp($wo)
+    {
+        return $wo && ((isset($wo->free_service) && $wo->free_service === 'Y') || (isset($wo->status_service) && $wo->status_service === 'W'));
+    }
+
+    /** DNP (harga net DCVI) part di gudang lokasi user */
+    public function dnp_part($no_part)
+    {
+        $sf = array('jakarta' => 'jkt', 'cibitung' => 'cbt', 'surabaya' => 'sby')[strtolower($this->wilayah())] ?? '';
+        if ($sf === '') return 0;
+        $b = $this->db()->select('hrg_net_' . $sf . ' AS dnp', false)->get_where('tbl_wh_barang', array('no_part' => trim((string) $no_part)), 1)->row();
+        return $b ? (float) $b->dnp : 0;
     }
 
     /** Terapkan diskon pada estimasi penawaran gudang (penjualan part). */

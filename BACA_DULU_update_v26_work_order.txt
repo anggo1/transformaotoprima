@@ -1,0 +1,38 @@
+TOP ERP - Update v26: tombol & alur Work Order (After Sales > Work Order)
+=======================================================================
+Tidak ada perubahan database.
+
+FILE YANG DIUPLOAD KE SERVER (timpa semua)
+  application/controllers/WorkOrder.php
+  application/models/service/Mod_work_order.php
+  application/views/service/work_order.php
+  application/views/service/detail_work_order.php
+  application/views/service/detail_start_work_order.php
+  application/views/service/add_mechanic.php
+  application/views/service/detail_mechanic.php
+  application/views/service/modals/modal_tambah_work_order.php
+  application/views/service/modals/process_start_work.php
+
+TAMPILAN BARU
+  Daftar WO   : kolom Work Order menampilkan status (Belum diproses / Aktif / Dikerjakan / Jeda) + "2/3 operasi selesai".
+                Tombol: [Proses WO] untuk WO baru; [Status Kerja] [Operasi] [Cetak] untuk WO aktif.
+  Work Order Process : ringkasan WO & customer, langkah 1 Tambah operasi (Xentry / Enter untuk simpan),
+                langkah 2 daftar operasi dengan nama mekanik + total jam & nilai, tombol [Mekanik] & [Hapus],
+                langkah 3 panel mekanik di kanan (pilih dari daftar dengan kotak cari), tombol [Aktifkan Work Order].
+  Status Kerja : kartu ringkasan (dikerjakan / dijeda / selesai + progres), satu kartu per operasi dengan warna status,
+                mekanik, target jam, waktu kerja berjalan, tombol besar Start / Pause / Lanjutkan / Complete,
+                tombol [Selesaikan Work Order]. Semua hapus / complete / selesaikan memakai konfirmasi.
+
+BUG YANG DIPERBAIKI
+  1. Tombol Start / Pause / Complete tidak jalan (error JavaScript "list is not defined"), dan Start ikut membuka panel mekanik.
+  2. Selesaikan WO menandai SELESAI semua operasi di SEMUA WO lain yang belum selesai.
+  3. Complete operasi pertama langsung menutup WO (WO hilang dari daftar walau operasi lain belum dikerjakan).
+     Sekarang WO hanya ditutup lewat tombol "Selesaikan Work Order".
+  4. Hapus operasi bisa ikut menghapus baris part estimasi lain yang id-nya kebetulan sama; kini dihapus per SPK di WO itu
+     (mekanik operasi tsb ikut terhapus). Hapus operasi / mekanik sekarang minta konfirmasi.
+  5. Waktu kerja salah: dihitung dari jam browser dan format "jam.menit" dijumlah seperti desimal (1.30 + 0.45 = 1.75),
+     lebih dari 24 jam terpotong. Kini dihitung di server dalam jam desimal (1,5 = 1 jam 30 menit).
+  6. Tombol Finish terpasang berulang (setiap klik menambah 1 kiriman lagi).
+  7. Simpan/aktifkan WO berulang membuat baris dobel di tbl_after_sales_work_order.
+  8. Membuka Status WO B setelah Process WO A memakai nomor WO A.
+  9. Penomoran SPK salah setelah SPK ke-999 dalam sebulan.
